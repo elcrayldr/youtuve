@@ -218,6 +218,14 @@ void SampleGrabberAudioProcessor::stopPreview()
     previewing.store (false, std::memory_order_relaxed);
 }
 
+void SampleGrabberAudioProcessor::setSelection (double start01, double end01) noexcept
+{
+    const auto start = juce::jlimit (0.0, 0.99999, start01);
+    const auto end = juce::jlimit (start + 0.00001, 1.0, end01);
+    selectionStart.store (start, std::memory_order_relaxed);
+    selectionEnd.store (end, std::memory_order_relaxed);
+}
+
 bool SampleGrabberAudioProcessor::hasSourceAudio() const
 {
     const auto source = getSourceSnapshot();
@@ -323,8 +331,10 @@ double SampleGrabberAudioProcessor::snapToNearestZeroCrossing (double normalized
 void SampleGrabberAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     juce::MemoryOutputStream stream (destData, true);
-    stream.writeInt (2);
+    stream.writeInt (3);
     stream.writeString (getLoadedFilePath());
+    stream.writeDouble (getSelectionStart());
+    stream.writeDouble (getSelectionEnd());
 }
 
 void SampleGrabberAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -334,10 +344,18 @@ void SampleGrabberAudioProcessor::setStateInformation (const void* data, int siz
 
     juce::MemoryInputStream stream (data, static_cast<size_t> (sizeInBytes), false);
     const auto version = stream.readInt();
-    if (version != 1 && version != 2)
+    if (version < 1 || version > 3)
         return;
 
     const auto path = stream.readString();
+    auto restoredStart = 0.0;
+    auto restoredEnd = 1.0;
+    if (version >= 3 && stream.getNumBytesRemaining() >= static_cast<int64_t> (sizeof (double) * 2))
+    {
+        restoredStart = stream.readDouble();
+        restoredEnd = stream.readDouble();
+    }
+    setSelection (restoredStart, restoredEnd);
     if (path.isEmpty())
         return;
 
