@@ -17,6 +17,7 @@ struct Host
     std::wstring url;
     std::wstring output;
     std::wstring stopPath;
+    std::wstring statusPath;
     DWORD seconds = 0;
     HWND window = nullptr;
     ComPtr<ICoreWebView2Controller> controller;
@@ -135,7 +136,7 @@ struct Host
 
         std::wstring command = L"\"" + captureExe.wstring() + L"\" --capture " +
             std::to_wstring(GetCurrentProcessId()) + L" \"" + output + L"\" " +
-            std::to_wstring(seconds) + L" \"" + stopPath + L"\"";
+            std::to_wstring(seconds) + L" \"" + stopPath + L"\" \"" + statusPath + L"\"";
 
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
@@ -222,9 +223,9 @@ struct Host
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 5)
+    if (argc != 6)
     {
-        std::wcerr << L"Usage: CrayWebCaptureHost.exe <http-url> <output.wav> <seconds> <stop.flag>\n";
+        std::wcerr << L"Usage: CrayWebCaptureHost.exe <http-url> <output.wav> <seconds> <stop.flag> <status.txt>\n";
         return 2;
     }
 
@@ -232,6 +233,7 @@ int wmain(int argc, wchar_t** argv)
     host.url = argv[1];
     host.output = argv[2];
     host.stopPath = argv[4];
+    host.statusPath = argv[5];
     wchar_t* end = nullptr;
     const auto duration = std::wcstoul(argv[3], &end, 10);
     if (host.url.rfind(L"https://", 0) != 0 && host.url.rfind(L"http://", 0) != 0)
