@@ -3,6 +3,7 @@
 #include <audioclientactivationparams.h>
 #include <mmdeviceapi.h>
 #include <propidl.h>
+#include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
@@ -29,6 +30,66 @@ constexpr WORD kChannels = 2;
 constexpr WORD kBitsPerSample = 16;
 constexpr DWORD kBytesPerSecond = kSampleRate * kChannels * (kBitsPerSample / 8);
 constexpr WORD kBlockAlign = kChannels * (kBitsPerSample / 8);
+
+void appendAudioDiagnostic(const std::wstring& statusPath, const std::wstring& line)
+{
+    if (statusPath.empty()) return;
+    const auto path = statusPath + L".audio.log";
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"ab") == 0 && file != nullptr)
+    {
+        std::fwprintf(file, L"%s\r\n", line.c_str());
+        std::fclose(file);
+    }
+}
+
+std::wstring hexHr(HRESULT hr)
+{
+    wchar_t buffer[32]{};
+    swprintf_s(buffer, L"HRESULT=0x%08X", static_cast<unsigned int>(hr));
+    return buffer;
+}
+
+void logRenderEndpoints(const std::wstring& statusPath)
+{
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                  IID_PPV_ARGS(&enumerator));
+    appendAudioDiagnostic(statusPath, L"MMDEVICE_ENUMERATOR " + hexHr(hr));
+    if (FAILED(hr) || !enumerator) return;
+
+    ComPtr<IMMDeviceCollection> devices;
+    hr = enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices);
+    appendAudioDiagnostic(statusPath, L"ACTIVE_RENDER_ENUM " + hexHr(hr));
+    if (SUCCEEDED(hr) && devices)
+    {
+        UINT count = 0;
+        devices->GetCount(&count);
+        appendAudioDiagnostic(statusPath, L"ACTIVE_RENDER_COUNT=" + std::to_wstring(count));
+        for (UINT i = 0; i < count; ++i)
+        {
+            ComPtr<IMMDevice> device;
+            if (FAILED(devices->Item(i, &device)) || !device) continue;
+            LPWSTR id = nullptr;
+            if (SUCCEEDED(device->GetId(&id)) && id)
+            {
+                appendAudioDiagnostic(statusPath, L"ACTIVE_RENDER_ID=" + std::wstring(id));
+                CoTaskMemFree(id);
+            }
+        }
+    }
+
+    ComPtr<IMMDevice> defaultDevice;
+    hr = enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &defaultDevice);
+    appendAudioDiagnostic(statusPath, L"DEFAULT_RENDER " + hexHr(hr));
+    if (SUCCEEDED(hr) && defaultDevice)
+    {
+        DWORD state = 0;
+        const HRESULT stateHr = defaultDevice->GetState(&state);
+        appendAudioDiagnostic(statusPath, L"DEFAULT_RENDER_STATE=" +
+            std::to_wstring(state) + L" " + hexHr(stateHr));
+    }
+}
 
 void writeStatus(const std::wstring& path, const wchar_t* status)
 {
@@ -153,6 +214,9 @@ public:
             return E_OUTOFMEMORY;
         }
 
+        appendAudioDiagnostic(statusPath, L"TARGET_PID=" + std::to_wstring(targetPid));
+        logRenderEndpoints(statusPath);
+
         AUDIOCLIENT_ACTIVATION_PARAMS activation{};
         activation.ActivationType = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;
         activation.ProcessLoopbackParams.TargetProcessId = targetPid;
@@ -230,12 +294,15 @@ public:
                 AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
             0, 0, &format, nullptr);
 
+        ComPtr<IAudioCaptureClient> captureClient;
+        appendAudioDiagnostic(statusPath, L"INITIALIZE_AUDIOCLIENT " + hexHr(hr));
         if (SUCCEEDED(hr))
             hr = audioClient->SetEventHandle(sampleEvent);
+        appendAudioDiagnostic(statusPath, L"SET_EVENT_HANDLE " + hexHr(hr));
 
-        ComPtr<IAudioCaptureClient> captureClient;
         if (SUCCEEDED(hr))
             hr = audioClient->GetService(IID_PPV_ARGS(&captureClient));
+        appendAudioDiagnostic(statusPath, L"GET_CAPTURE_SERVICE " + hexHr(hr));
 
         FILE* output = nullptr;
         if (SUCCEEDED(hr))
@@ -247,8 +314,18 @@ public:
                 hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
         }
 
+        appendAudioDiagnostic(statusPath, L"INITIALIZE_AUDIOCLIENT " + hexHr(hr));
+        if (SUCCEEDED(hr))
+            hr = audioClient->SetEventHandle(sampleEvent);
+        appendAudioDiagnostic(statusPath, L"SET_EVENT_HANDLE " + hexHr(hr));
+
+        if (SUCCEEDED(hr))
+            hr = audioClient->GetService(IID_PPV_ARGS(&captureClient));
+        appendAudioDiagnostic(statusPath, L"GET_CAPTURE_SERVICE " + hexHr(hr));
+
         if (SUCCEEDED(hr))
             hr = audioClient->Start();
+        appendAudioDiagnostic(statusPath, L"AUDIOCLIENT_START " + hexHr(hr));
 
         if (SUCCEEDED(hr))
         {
@@ -259,6 +336,9 @@ public:
             std::uint64_t totalBytes = 0;
             bool captureFailed = false;
             bool nonSilentAudioDetected = false;
+            std::uint64_t packetCount = 0;
+            std::uint64_t silentPacketCount = 0;
+            std::int16_t peakSample = 0;
             writeStatus(statusPath, L"CAPTURING");
 
             while (GetTickCount64() < deadline)
@@ -298,6 +378,8 @@ public:
                         break;
                     }
 
+                    ++packetCount;
+                    if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0) ++silentPacketCount;
                     const std::uint64_t bytes64 =
                         static_cast<std::uint64_t>(frames) * kBlockAlign;
                     if (bytes64 > 0xFFFFFFFFull - totalBytes)
@@ -338,12 +420,13 @@ public:
                             const auto sampleCount = bytes / sizeof(std::int16_t);
                             for (std::size_t sample = 0; sample < sampleCount; ++sample)
                             {
-                                if (!nonSilentAudioDetected
-                                    && std::abs(static_cast<int>(samples[sample])) >= 2)
+                                const auto magnitude = std::abs(static_cast<int>(samples[sample]));
+                                if (magnitude > peakSample) peakSample = static_cast<std::int16_t>(
+                                    std::min(magnitude, 32767));
+                                if (!nonSilentAudioDetected && magnitude >= 2)
                                 {
                                     nonSilentAudioDetected = true;
                                     writeStatus(statusPath, L"AUDIO_DETECTED");
-                                    break;
                                 }
                             }
                         }
@@ -367,6 +450,10 @@ public:
             }
 
             audioClient->Stop();
+            appendAudioDiagnostic(statusPath, L"PACKETS=" + std::to_wstring(packetCount) +
+                L" SILENT_PACKETS=" + std::to_wstring(silentPacketCount) +
+                L" PEAK_PCM16=" + std::to_wstring(peakSample) +
+                L" TOTAL_BYTES=" + std::to_wstring(totalBytes));
             if (!captureFailed)
                 hr = nonSilentAudioDetected ? S_OK : HRESULT_FROM_WIN32(ERROR_NO_DATA);
 
