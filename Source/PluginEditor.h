@@ -30,7 +30,7 @@ private:
 
     SampleGrabberAudioProcessor& audioProcessor;
     juce::TextButton loadButton { "OPEN AUDIO" };
-    juce::TextButton fetchUrlButton { "IMPORT URL" };
+    juce::TextButton fetchUrlButton { "DESCARGAR" };
     juce::TextEditor urlInput;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
