@@ -79,8 +79,6 @@ struct Host
             return com;
         comInitialized = true;
 
-        // WebView2 needs a real HWND. Keep it as an unshown top-level popup
-        // rather than a message-only HWND, which is not a reliable controller parent.
         window = CreateWindowExW(0, L"STATIC", L"CRAY LDR hidden capture host",
                                  WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
                                  GetModuleHandleW(nullptr), nullptr);
@@ -132,9 +130,6 @@ struct Host
                                 }
 
                                 controller = created;
-                                // Keep the native top-level HWND unshown, but mark the WebView controller
-                                // visible. WebView2 can throttle/suspend media in an invisible controller;
-                                // IsVisible(TRUE) allows playback while the parent window remains hidden.
                                 const HRESULT visibilityHr = controller->put_IsVisible(TRUE);
                                 if (FAILED(visibilityHr))
                                 {
@@ -153,12 +148,10 @@ struct Host
                                     return S_OK;
                                 }
 
-                                // Chromium's audio session belongs to WebView2's browser process tree,
-                                // not necessarily the native host process tree (the runtime may reuse a
-                                // browser process for this user-data folder).
-                                INT32 browserPid = 0;
+                                // WebView2 declares BrowserProcessId as UINT32.
+                                UINT32 browserPid = 0;
                                 const HRESULT browserPidHr = webview->get_BrowserProcessId(&browserPid);
-                                if (FAILED(browserPidHr) || browserPid <= 0)
+                                if (FAILED(browserPidHr) || browserPid == 0)
                                 {
                                     result = FAILED(browserPidHr) ? browserPidHr : E_FAIL;
                                     appendDiagnostic(diagnosticPath, "BROWSER_PID_UNAVAILABLE");
@@ -206,8 +199,6 @@ struct Host
                                             if (!navigationHandled)
                                             {
                                                 navigationHandled = true;
-                                                // Start process-loopback first. Page playback is requested only
-                                                // after the capture helper reports that its audio client is running.
                                                 result = launchCapture();
                                                 if (FAILED(result))
                                                     PostQuitMessage(1);
@@ -335,8 +326,6 @@ struct Host
         MSG message{};
         while (true)
         {
-            // Before capture starts, wait only for the WebView2 message queue.
-            // Once the capture child exists, wait for either that process or UI messages.
             const DWORD handleCount = captureProcess != nullptr ? 1u : 0u;
             const HANDLE* handles = captureProcess != nullptr ? &captureProcess : nullptr;
             const DWORD wait = MsgWaitForMultipleObjectsEx(
@@ -349,7 +338,6 @@ struct Host
                 break;
             }
 
-            // WebView2 may keep the message queue signaled; poll capture state on every loop.
             if (captureProcess != nullptr && !playbackRequestAttempted)
             {
                 std::ifstream statusFile(std::filesystem::path(statusPath), std::ios::binary);
@@ -390,7 +378,6 @@ struct Host
                 break;
             }
 
-            // WAIT_OBJECT_0 + handleCount means the message queue is signaled.
             if (wait == WAIT_OBJECT_0 + handleCount)
             {
                 while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
