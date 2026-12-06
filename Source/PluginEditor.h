@@ -52,6 +52,7 @@ private:
     bool captureAudioDetected = false;
     bool captureInProgress = false;
     bool captureStopRequested = false;
+    bool captureFailed = false;
     bool draggingStart = false;
     bool draggingEnd = false;
 
