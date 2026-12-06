@@ -517,7 +517,7 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
     if (! sourceUrl.isWellFormed() || (scheme != "https" && scheme != "http"))
     {
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-            "Sample Grabber", "Enter a valid direct HTTP or HTTPS audio-file URL. Video pages and streaming platforms are not supported.");
+            "Sample Grabber", "Enter a valid HTTP or HTTPS URL to an audio file or a supported media page.");
         return;
     }
 
