@@ -106,7 +106,8 @@ private:
 class ProcessLoopbackCapture
 {
 public:
-    HRESULT run(DWORD targetPid, const std::wstring& outputPath, DWORD durationSeconds)
+    HRESULT run(DWORD targetPid, const std::wstring& outputPath, DWORD durationSeconds,
+                const std::wstring& stopPath)
     {
         const HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         if (FAILED(comHr) && comHr != RPC_E_CHANGED_MODE)
@@ -233,6 +234,8 @@ public:
 
             while (GetTickCount64() < deadline)
             {
+                if (!stopPath.empty() && GetFileAttributesW(stopPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+                    break;
                 const auto now = GetTickCount64();
                 const DWORD remaining = static_cast<DWORD>(
                     std::min<ULONGLONG>(100, deadline > now ? deadline - now : 0));
@@ -344,9 +347,9 @@ public:
 
 int wmain(int argc, wchar_t* argv[])
 {
-    if (argc != 5 || std::wcscmp(argv[1], L"--capture") != 0)
+    if (argc != 6 || std::wcscmp(argv[1], L"--capture") != 0)
     {
-        std::wcerr << L"Usage: CrayProcessCapture.exe --capture <PID> <output.wav> <seconds>\n";
+        std::wcerr << L"Usage: CrayProcessCapture.exe --capture <PID> <output.wav> <seconds> <stop.flag>\n";
         return 2;
     }
 
@@ -364,7 +367,7 @@ int wmain(int argc, wchar_t* argv[])
 
     ProcessLoopbackCapture capture;
     const HRESULT hr = capture.run(static_cast<DWORD>(pidValue), argv[3],
-                                   static_cast<DWORD>(durationValue));
+                                   static_cast<DWORD>(durationValue), argv[5]);
     if (FAILED(hr))
     {
         std::wcerr << L"Process loopback capture failed: 0x"
