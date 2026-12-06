@@ -37,7 +37,7 @@ void writeStatus(const std::wstring& path, const wchar_t* status)
     if (_wfopen_s(&file, path.c_str(), L"wb") == 0 && file != nullptr)
     {
         // Status tokens are ASCII so JUCE can read this file as UTF-8/ANSI text.
-        for (const wchar_t* character = status; *character != L'\\0'; ++character)
+        for (const wchar_t* character = status; *character != L'\0'; ++character)
             std::fputc(static_cast<unsigned char>(*character), file);
         std::fclose(file);
     }
