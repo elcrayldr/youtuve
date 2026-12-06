@@ -65,6 +65,7 @@ struct Host
     ComPtr<ICoreWebView2> webview;
     HANDLE captureProcess = nullptr;
     HANDLE captureJob = nullptr;
+    DWORD audioTargetPid = 0;
     bool navigationHandled = false;
     bool playbackRequestAttempted = false;
     bool mediaEndSignaled = false;
@@ -152,6 +153,21 @@ struct Host
                                     return S_OK;
                                 }
 
+                                // Chromium's audio session belongs to WebView2's browser process tree,
+                                // not necessarily the native host process tree (the runtime may reuse a
+                                // browser process for this user-data folder).
+                                INT32 browserPid = 0;
+                                const HRESULT browserPidHr = webview->get_BrowserProcessId(&browserPid);
+                                if (FAILED(browserPidHr) || browserPid <= 0)
+                                {
+                                    result = FAILED(browserPidHr) ? browserPidHr : E_FAIL;
+                                    appendDiagnostic(diagnosticPath, "BROWSER_PID_UNAVAILABLE");
+                                    PostQuitMessage(1);
+                                    return S_OK;
+                                }
+                                audioTargetPid = static_cast<DWORD>(browserPid);
+                                appendDiagnostic(diagnosticPath, "WEBVIEW_BROWSER_PID=" + std::to_string(audioTargetPid));
+
                                 webview->add_WebMessageReceived(
                                     Callback<ICoreWebView2WebMessageReceivedEventHandler>(
                                         [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT
@@ -220,8 +236,9 @@ struct Host
             return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
         }
 
+        const DWORD captureTargetPid = audioTargetPid != 0 ? audioTargetPid : GetCurrentProcessId();
         std::wstring command = L"\"" + captureExe.wstring() + L"\" --capture " +
-            std::to_wstring(GetCurrentProcessId()) + L" \"" + output + L"\" " +
+            std::to_wstring(captureTargetPid) + L" \"" + output + L"\" " +
             std::to_wstring(seconds) + L" \"" + stopPath + L"\" \"" + statusPath + L"\"";
 
         captureJob = CreateJobObjectW(nullptr, nullptr);
