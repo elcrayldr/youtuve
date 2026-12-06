@@ -430,6 +430,7 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
                 return;
             }
 
+            safeThis->captureFailed = false;
             safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
             safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
             safeThis->audioProcessor.setSelection (0.0, 1.0);
@@ -573,6 +574,7 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
                       + "_" + juce::String (juce::Random::getSystemRandom().nextInt());
     const juce::File temporaryFile = downloads.getChildFile ("remote_" + unique + ".part");
 
+    captureFailed = false;
     fetchUrlButton.setEnabled (false);
     fileLabel.setText ("Downloading direct audio URL...", juce::dontSendNotification);
 
@@ -714,6 +716,7 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
                                     return;
                                 }
 
+                                safeThis->captureFailed = false;
                                 safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
                                 safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
                                 safeThis->audioProcessor.setSelection (0.0, 1.0);
