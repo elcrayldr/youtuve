@@ -26,6 +26,18 @@ void writeHostStatus(const std::wstring& path, const char* status)
     }
 }
 
+std::string toUtf8(const std::wstring& value)
+{
+    if (value.empty()) return {};
+    const int size = WideCharToMultiByte(CP_UTF8, 0, value.data(),
+        static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
+    if (size <= 0) return {};
+    std::string result(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, value.data(),
+        static_cast<int>(value.size()), result.data(), size, nullptr, nullptr);
+    return result;
+}
+
 void appendDiagnostic(const std::wstring& path, const std::string& message)
 {
     if (path.empty()) return;
@@ -33,7 +45,8 @@ void appendDiagnostic(const std::wstring& path, const std::string& message)
     if (_wfopen_s(&file, path.c_str(), L"ab") == 0 && file != nullptr)
     {
         std::fwrite(message.data(), 1, message.size(), file);
-        std::fwrite("\\r\\n", 1, 2, file);
+        std::fwrite("\r\n", 1, 2, file);
+        std::fflush(file);
         std::fclose(file);
     }
 }
@@ -139,8 +152,7 @@ struct Host
                                                 && message != nullptr)
                                             {
                                                 const std::wstring received(message);
-                                                appendDiagnostic(diagnosticPath,
-                                                    std::string(received.begin(), received.end()));
+                                                appendDiagnostic(diagnosticPath, toUtf8(received));
                                                 if (received == L"CRAY_MEDIA_ENDED" && !mediaEndSignaled)
                                                 {
                                                     mediaEndSignaled = true;
@@ -263,19 +275,31 @@ struct Host
             return E_POINTER;
 
         playbackRequestAttempted = true;
-        // Best effort only: the browser autoplay policy is relaxed, but pages may
-        // still require a gesture, authentication, cookies, or provider-specific state.
+        appendDiagnostic(diagnosticPath, "PLAYBACK_REQUEST_BEGIN");
         return webview->ExecuteScript(
-            L"(()=>{const m=[...document.querySelectorAll('audio,video')];"
-            L"m.forEach(x=>{x.muted=false;x.volume=1;"
-            L"x.addEventListener('ended',()=>window.chrome.webview.postMessage('CRAY_MEDIA_ENDED'),{once:true});"
-            L"const p=x.play();if(p&&p.catch)p.catch(()=>{});});return m.length;})()",
+            L"(()=>{const send=s=>window.chrome.webview.postMessage(s);"
+            L"const m=[...document.querySelectorAll('audio,video')];"
+            L"send('MEDIA_ELEMENTS='+m.length);"
+            L"m.forEach((x,i)=>{x.muted=false;x.volume=1;x.preload='auto';"
+            L"x.addEventListener('playing',()=>send('MEDIA_PLAYING_'+i),{once:true});"
+            L"x.addEventListener('error',()=>send('MEDIA_ERROR_'+i+'_code_'+(x.error?x.error.code:0)));"
+            L"x.addEventListener('ended',()=>send('CRAY_MEDIA_ENDED'),{once:true});"
+            L"const p=x.play();if(p&&p.then)p.then(()=>send('PLAY_PROMISE_RESOLVED_'+i))"
+            L".catch(e=>send('PLAY_PROMISE_REJECTED_'+i+'_'+e.name+'_'+e.message));"
+            L"});return m.length;})()",
             Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
-                [this](HRESULT scriptResult, LPCWSTR) -> HRESULT
+                [this](HRESULT scriptResult, LPCWSTR jsonResult) -> HRESULT
                 {
                     if (FAILED(scriptResult))
+                    {
+                        appendDiagnostic(diagnosticPath, "EXECUTE_SCRIPT_FAILED");
                         std::wcerr << L"WebView2 playback request failed: 0x"
-                                   << std::hex << static_cast<unsigned long>(scriptResult) << L"\n";
+                                   << std::hex << static_cast<unsigned long>(scriptResult) << L"\\n";
+                    }
+                    else if (jsonResult != nullptr)
+                    {
+                        appendDiagnostic(diagnosticPath, toUtf8(jsonResult));
+                    }
                     return S_OK;
                 }).Get());
     }
@@ -292,25 +316,34 @@ struct Host
             const DWORD wait = MsgWaitForMultipleObjectsEx(
                 handleCount, handles, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 
-            if (wait == WAIT_TIMEOUT)
+            if (captureProcess == nullptr && !stopPath.empty()
+                && GetFileAttributesW(stopPath.c_str()) != INVALID_FILE_ATTRIBUTES)
             {
-                if (captureProcess == nullptr && !stopPath.empty()
-                    && GetFileAttributesW(stopPath.c_str()) != INVALID_FILE_ATTRIBUTES)
-                {
-                    result = HRESULT_FROM_WIN32(ERROR_CANCELLED);
-                    break;
-                }
-
-                if (captureProcess != nullptr && !playbackRequestAttempted)
-                {
-                    std::ifstream statusFile(std::filesystem::path(statusPath), std::ios::binary);
-                    std::string captureState;
-                    statusFile >> captureState;
-                    if (captureState == "CAPTURING")
-                        requestPagePlayback();
-                }
-                continue;
+                result = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                break;
             }
+
+            // WebView2 may keep the message queue signaled; poll capture state on every loop.
+            if (captureProcess != nullptr && !playbackRequestAttempted)
+            {
+                std::ifstream statusFile(std::filesystem::path(statusPath), std::ios::binary);
+                std::string captureState;
+                statusFile >> captureState;
+                if (captureState == "CAPTURING" || captureState == "AUDIO_DETECTED")
+                {
+                    const HRESULT playbackHr = requestPagePlayback();
+                    if (FAILED(playbackHr))
+                    {
+                        appendDiagnostic(diagnosticPath, "EXECUTE_SCRIPT_CALL_FAILED");
+                        result = playbackHr;
+                        std::ofstream stopFile(std::filesystem::path(stopPath), std::ios::binary);
+                        if (stopFile) stopFile << "stop";
+                    }
+                }
+            }
+
+            if (wait == WAIT_TIMEOUT)
+                continue;
 
             if (captureProcess != nullptr && wait == WAIT_OBJECT_0)
             {
