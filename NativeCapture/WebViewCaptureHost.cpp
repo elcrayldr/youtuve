@@ -61,6 +61,7 @@ struct Host
     std::wstring userDataPath;
     DWORD seconds = 0;
     HWND window = nullptr;
+    ComPtr<ICoreWebView2Environment> webviewEnvironment;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> webview;
     HANDLE captureProcess = nullptr;
@@ -108,6 +109,9 @@ struct Host
             Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
                 [this](HRESULT hr, ICoreWebView2Environment* environment) -> HRESULT
                 {
+                    if (SUCCEEDED(hr) && environment != nullptr)
+                        webviewEnvironment = environment;
+
                     if (FAILED(hr) || environment == nullptr)
                     {
                         result = FAILED(hr) ? hr : E_POINTER;
@@ -171,6 +175,8 @@ struct Host
                                             {
                                                 const std::wstring received(message);
                                                 appendDiagnostic(diagnosticPath, toUtf8(received));
+                                                if (received.rfind(L"PLAY_PROMISE_RESOLVED_", 0) == 0)
+                                                    logWebViewProcesses();
                                                 if (received == L"CRAY_MEDIA_ENDED" && !mediaEndSignaled)
                                                 {
                                                     mediaEndSignaled = true;
@@ -199,6 +205,7 @@ struct Host
                                             if (!navigationHandled)
                                             {
                                                 navigationHandled = true;
+                                                logWebViewProcesses();
                                                 result = launchCapture();
                                                 if (FAILED(result))
                                                     PostQuitMessage(1);
@@ -210,6 +217,58 @@ struct Host
                                 return webview->Navigate(url.c_str());
                             }).Get());
                 }).Get());
+    }
+
+    void logWebViewProcesses()
+    {
+        if (!webviewEnvironment)
+        {
+            appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_LIST_UNAVAILABLE_NO_ENV");
+            return;
+        }
+
+        ComPtr<ICoreWebView2Environment8> environment8;
+        HRESULT hr = webviewEnvironment.As(&environment8);
+        if (FAILED(hr) || !environment8)
+        {
+            appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_LIST_UNAVAILABLE_" +
+                std::to_string(static_cast<unsigned long>(hr)));
+            return;
+        }
+
+        ComPtr<ICoreWebView2ProcessInfoCollection> processes;
+        hr = environment8->GetProcessInfos(&processes);
+        if (FAILED(hr) || !processes)
+        {
+            appendDiagnostic(diagnosticPath, "WEBVIEW_GET_PROCESS_INFOS_FAILED_" +
+                std::to_string(static_cast<unsigned long>(hr)));
+            return;
+        }
+
+        UINT count = 0;
+        hr = processes->get_Count(&count);
+        if (FAILED(hr))
+        {
+            appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_COUNT_FAILED");
+            return;
+        }
+
+        appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_COUNT=" + std::to_string(count));
+        for (UINT index = 0; index < count; ++index)
+        {
+            ComPtr<ICoreWebView2ProcessInfo> info;
+            if (FAILED(processes->GetValueAtIndex(index, &info)) || !info)
+                continue;
+
+            INT32 pid = 0;
+            COREWEBVIEW2_PROCESS_KIND kind = COREWEBVIEW2_PROCESS_KIND_BROWSER;
+            if (FAILED(info->get_ProcessId(&pid)) || FAILED(info->get_Kind(&kind)))
+                continue;
+
+            appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_PID=" +
+                std::to_string(pid) + "_KIND=" +
+                std::to_string(static_cast<unsigned int>(kind)));
+        }
     }
 
     HRESULT launchCapture()
