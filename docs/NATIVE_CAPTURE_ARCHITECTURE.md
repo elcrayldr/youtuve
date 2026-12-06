@@ -21,7 +21,7 @@ The capture helper runs outside the VST audio callback. Control currently uses l
 - VST editor launch, stop, completion polling and WAV loading.
 - Green capture indicator tied to actual non-silent samples.
 - CMake helper packaging beside the VST3 module and into JUCE's copied VST3 bundle.
-- Windows GitHub Actions build jobs for the VST3 and native helpers.
+- Windows GitHub Actions build jobs for the VST3 and native helpers, plus a synthetic hidden-WebView2-to-WAV end-to-end smoke test.
 
 ## Not yet validated
 
