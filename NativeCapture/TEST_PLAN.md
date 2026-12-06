@@ -20,7 +20,7 @@ Run on a real Windows 10 build 20348+ or Windows 11 machine with WebView2 Evergr
 1. Build/install the VST3 bundle with both helper executables in `Contents/x86_64-win`.
 2. Load the plugin in FL Studio and Cubase without changing the audio interface, Windows output device, or ASIO driver.
 3. Paste a permitted public page URL and press DESCARGAR.
-4. Verify no visible browser window appears, the status light remains off until audio samples arrive, and then turns green.
+4. Verify no visible browser window appears, the status light remains off until audio samples arrive, and then turns green. Verify the WebView2 profile folder is writable and its cookies/site state persist between captures.
 5. Press STOP CAPTURE. Verify the final WAV loads into the waveform and IN/OUT, preview, export and drag-to-DAW remain functional.
 6. Test a page requiring interaction/login and a page with no playable media; the plugin must report failure rather than present a silent file as success.
 
