@@ -48,6 +48,8 @@ private:
     juce::ChildProcess webCaptureProcess;
     juce::File captureOutputFile;
     juce::File captureStopFile;
+    juce::File captureStatusFile;
+    bool captureAudioDetected = false;
     bool captureInProgress = false;
     bool captureStopRequested = false;
     bool draggingStart = false;
