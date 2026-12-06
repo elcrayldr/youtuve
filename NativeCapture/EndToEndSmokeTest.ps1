@@ -105,8 +105,14 @@ try {
     } else {
         "<no WebView2 diagnostics>"
     }
+    $audioDiagnosticPath = "$statusFile.audio.log"
+    $audioDiagnostics = if (Test-Path $audioDiagnosticPath) {
+        (Get-Content $audioDiagnosticPath -Raw).Trim()
+    } else {
+        "<no WASAPI diagnostics>"
+    }
     if ($hostProcess.ExitCode -ne 0) {
-        throw "Hidden capture host failed. Exit=$($hostProcess.ExitCode), status=$status; WebView2 diagnostics: $diagnostics"
+        throw "Hidden capture host failed. Exit=$($hostProcess.ExitCode), status=$status; WebView2 diagnostics: $diagnostics; WASAPI diagnostics: $audioDiagnostics"
     }
     if ($status -ne "COMPLETE") {
         throw "Expected COMPLETE status after HTML media ended; got '$status'. WebView2 diagnostics: $diagnostics"
