@@ -37,7 +37,7 @@ void appendAudioDiagnostic(const std::wstring& statusPath, const std::wstring& l
     FILE* file = nullptr;
     if (_wfopen_s(&file, path.c_str(), L"ab") == 0 && file != nullptr)
     {
-        std::fwprintf(file, L"%s\r\n", line.c_str());
+        std::fwprintf(file, L"%ls\r\n", line.c_str());
         std::fclose(file);
     }
 }
