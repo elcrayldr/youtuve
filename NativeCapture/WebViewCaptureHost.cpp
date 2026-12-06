@@ -2,6 +2,7 @@
 #include <WebView2.h>
 #include <wrl.h>
 
+#include <cwchar>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -135,35 +136,45 @@ struct Host
         MSG message{};
         while (true)
         {
-            if (captureProcess != nullptr)
+            // Before capture starts, wait only for the WebView2 message queue.
+            // Once the capture child exists, wait for either that process or UI messages.
+            const DWORD handleCount = captureProcess != nullptr ? 1u : 0u;
+            const HANDLE* handles = captureProcess != nullptr ? &captureProcess : nullptr;
+            const DWORD wait = MsgWaitForMultipleObjectsEx(
+                handleCount, handles, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+            if (captureProcess != nullptr && wait == WAIT_OBJECT_0)
             {
-                const DWORD wait = MsgWaitForMultipleObjectsEx(
-                    1, &captureProcess, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-                if (wait == WAIT_OBJECT_0)
-                {
-                    DWORD exitCode = 1;
-                    GetExitCodeProcess(captureProcess, &exitCode);
-                    CloseHandle(captureProcess);
-                    captureProcess = nullptr;
-                    result = exitCode == 0 ? S_OK : E_FAIL;
-                    break;
-                }
-                if (wait == WAIT_FAILED)
-                {
+                DWORD exitCode = 1;
+                if (!GetExitCodeProcess(captureProcess, &exitCode))
                     result = HRESULT_FROM_WIN32(GetLastError());
-                    break;
+                else
+                    result = exitCode == 0 ? S_OK : E_FAIL;
+
+                CloseHandle(captureProcess);
+                captureProcess = nullptr;
+                break;
+            }
+
+            if (wait == WAIT_FAILED)
+            {
+                result = HRESULT_FROM_WIN32(GetLastError());
+                break;
+            }
+
+            // WAIT_OBJECT_0 + handleCount means the message queue is signaled.
+            if (wait == WAIT_OBJECT_0 + handleCount)
+            {
+                while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+                {
+                    if (message.message == WM_QUIT)
+                        return FAILED(result) ? 1 : 0;
+                    TranslateMessage(&message);
+                    DispatchMessageW(&message);
                 }
             }
 
-            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
-            {
-                if (message.message == WM_QUIT)
-                    return FAILED(result) ? 1 : 0;
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
-            }
-
-            if (captureProcess == nullptr && FAILED(result))
+            if (captureProcess == nullptr && navigationHandled && FAILED(result))
                 break;
         }
 
