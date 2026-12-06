@@ -1,11 +1,12 @@
 #include "PluginEditor.h"
+#include <cmath>
 
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setSize (820, 560);
     setResizable (true, true);
-    setResizeLimits (620, 460, 1600, 1100);
+    setResizeLimits (620, 520, 1600, 1100);
 
     for (auto* button : { &loadButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
@@ -323,6 +324,6 @@ void SampleGrabberAudioProcessorEditor::exportAndDrag()
 
             safeThis->lastExportedFile = destination;
             juce::Component::performExternalDragDropOfFiles (
-                juce::StringArray { destination.getFullPathName() }, true, safeThis);
+                juce::StringArray { destination.getFullPathName() }, true, safeThis.getComponent());
         });
 }
