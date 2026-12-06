@@ -1,6 +1,6 @@
 # Native process-loopback test plan
 
-Run on a real Windows 10 build 20348+ or Windows 11 machine with WebView2 Evergreen Runtime installed.
+Windows CI runs `EndToEndSmokeTest.ps1` for the synthetic local HTML media path. Run the broader matrix below on a real Windows 10 build 20348+ or Windows 11 machine with WebView2 Evergreen Runtime installed.
 
 ## Process isolation
 
