@@ -1,0 +1,230 @@
+#include <Windows.h>
+#include <WebView2.h>
+#include <wrl.h>
+
+#include <filesystem>
+#include <iostream>
+#include <string>
+
+using Microsoft::WRL::Callback;
+using Microsoft::WRL::ComPtr;
+
+namespace
+{
+struct Host
+{
+    std::wstring url;
+    std::wstring output;
+    DWORD seconds = 0;
+    HWND window = nullptr;
+    ComPtr<ICoreWebView2Controller> controller;
+    ComPtr<ICoreWebView2> webview;
+    HANDLE captureProcess = nullptr;
+    bool navigationHandled = false;
+    bool comInitialized = false;
+    HRESULT result = S_OK;
+
+    HRESULT initialize()
+    {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        if (FAILED(com))
+            return com;
+        comInitialized = true;
+
+        window = CreateWindowExW(0, L"STATIC", L"CRAY LDR hidden capture host",
+                                 0, 0, 0, 1, 1, HWND_MESSAGE, nullptr,
+                                 GetModuleHandleW(nullptr), nullptr);
+        if (window == nullptr)
+            return HRESULT_FROM_WIN32(GetLastError());
+
+        return CreateCoreWebView2EnvironmentWithOptions(
+            nullptr, nullptr, nullptr,
+            Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+                [this](HRESULT hr, ICoreWebView2Environment* environment) -> HRESULT
+                {
+                    if (FAILED(hr) || environment == nullptr)
+                    {
+                        result = FAILED(hr) ? hr : E_POINTER;
+                        PostQuitMessage(1);
+                        return S_OK;
+                    }
+
+                    return environment->CreateCoreWebView2Controller(
+                        window,
+                        Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+                            [this](HRESULT controllerHr, ICoreWebView2Controller* created) -> HRESULT
+                            {
+                                if (FAILED(controllerHr) || created == nullptr)
+                                {
+                                    result = FAILED(controllerHr) ? controllerHr : E_POINTER;
+                                    PostQuitMessage(1);
+                                    return S_OK;
+                                }
+
+                                controller = created;
+                                controller->put_IsVisible(FALSE);
+                                RECT bounds{ 0, 0, 1, 1 };
+                                controller->put_Bounds(bounds);
+
+                                HRESULT getHr = controller->get_CoreWebView2(&webview);
+                                if (FAILED(getHr))
+                                {
+                                    result = getHr;
+                                    PostQuitMessage(1);
+                                    return S_OK;
+                                }
+
+                                webview->add_NavigationCompleted(
+                                    Callback<ICoreWebView2NavigationCompletedEventHandler>(
+                                        [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT
+                                        {
+                                            BOOL success = FALSE;
+                                            if (args == nullptr || FAILED(args->get_IsSuccess(&success)) || !success)
+                                            {
+                                                result = E_FAIL;
+                                                PostQuitMessage(1);
+                                                return S_OK;
+                                            }
+
+                                            if (!navigationHandled)
+                                            {
+                                                navigationHandled = true;
+                                                result = launchCapture();
+                                                if (FAILED(result))
+                                                    PostQuitMessage(1);
+                                            }
+                                            return S_OK;
+                                        }).Get(), nullptr);
+
+                                return webview->Navigate(url.c_str());
+                            }).Get());
+                }).Get());
+    }
+
+    HRESULT launchCapture()
+    {
+        wchar_t module[MAX_PATH]{};
+        const DWORD length = GetModuleFileNameW(nullptr, module, MAX_PATH);
+        if (length == 0 || length >= MAX_PATH)
+            return HRESULT_FROM_WIN32(GetLastError());
+
+        std::filesystem::path captureExe(module);
+        captureExe.replace_filename(L"CrayProcessCapture.exe");
+        if (!std::filesystem::exists(captureExe))
+            return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+
+        std::wstring command = L"\"" + captureExe.wstring() + L"\" --capture " +
+            std::to_wstring(GetCurrentProcessId()) + L" \"" + output + L"\" " +
+            std::to_wstring(seconds);
+
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        if (!CreateProcessW(captureExe.c_str(), command.data(), nullptr, nullptr, FALSE,
+                            CREATE_NO_WINDOW, nullptr, captureExe.parent_path().c_str(),
+                            &startup, &process))
+            return HRESULT_FROM_WIN32(GetLastError());
+
+        CloseHandle(process.hThread);
+        captureProcess = process.hProcess;
+        return S_OK;
+    }
+
+    int pump()
+    {
+        MSG message{};
+        while (true)
+        {
+            if (captureProcess != nullptr)
+            {
+                const DWORD wait = MsgWaitForMultipleObjectsEx(
+                    1, &captureProcess, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                if (wait == WAIT_OBJECT_0)
+                {
+                    DWORD exitCode = 1;
+                    GetExitCodeProcess(captureProcess, &exitCode);
+                    CloseHandle(captureProcess);
+                    captureProcess = nullptr;
+                    result = exitCode == 0 ? S_OK : E_FAIL;
+                    break;
+                }
+                if (wait == WAIT_FAILED)
+                {
+                    result = HRESULT_FROM_WIN32(GetLastError());
+                    break;
+                }
+            }
+
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+            {
+                if (message.message == WM_QUIT)
+                    return FAILED(result) ? 1 : 0;
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+
+            if (captureProcess == nullptr && FAILED(result))
+                break;
+        }
+
+        return SUCCEEDED(result) ? 0 : 1;
+    }
+
+    void shutdown()
+    {
+        if (captureProcess != nullptr)
+        {
+            TerminateProcess(captureProcess, 1);
+            CloseHandle(captureProcess);
+            captureProcess = nullptr;
+        }
+        if (controller)
+            controller->Close();
+        webview.Reset();
+        controller.Reset();
+        if (window != nullptr)
+            DestroyWindow(window);
+        if (comInitialized)
+            CoUninitialize();
+    }
+};
+}
+
+int wmain(int argc, wchar_t** argv)
+{
+    if (argc != 4)
+    {
+        std::wcerr << L"Usage: CrayWebCaptureHost.exe <https-url> <output.wav> <seconds>\n";
+        return 2;
+    }
+
+    Host host;
+    host.url = argv[1];
+    host.output = argv[2];
+    wchar_t* end = nullptr;
+    const auto duration = std::wcstoul(argv[3], &end, 10);
+    if (host.url.rfind(L"https://", 0) != 0 && host.url.rfind(L"http://", 0) != 0)
+    {
+        std::wcerr << L"Only HTTP and HTTPS URLs are accepted.\n";
+        return 2;
+    }
+    if (end == argv[3] || *end != L'\0' || duration == 0 || duration > 3600)
+    {
+        std::wcerr << L"Duration must be between 1 and 3600 seconds.\n";
+        return 2;
+    }
+    host.seconds = static_cast<DWORD>(duration);
+
+    const HRESULT hr = host.initialize();
+    if (FAILED(hr))
+    {
+        std::wcerr << L"WebView2 initialization failed: 0x" << std::hex
+                   << static_cast<unsigned long>(hr) << L"\n";
+        host.shutdown();
+        return 1;
+    }
+
+    const int exitCode = host.pump();
+    host.shutdown();
+    return exitCode;
+}
