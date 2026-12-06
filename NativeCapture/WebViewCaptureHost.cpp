@@ -1,6 +1,7 @@
 #include <Windows.h>
 #include <wrl.h>
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 
 #include <cwchar>
 #include <filesystem>
@@ -18,6 +19,7 @@ struct Host
     std::wstring output;
     std::wstring stopPath;
     std::wstring statusPath;
+    std::wstring userDataPath;
     DWORD seconds = 0;
     HWND window = nullptr;
     ComPtr<ICoreWebView2Controller> controller;
@@ -42,8 +44,26 @@ struct Host
         if (window == nullptr)
             return HRESULT_FROM_WIN32(GetLastError());
 
+        try
+        {
+            std::filesystem::create_directories(userDataPath);
+        }
+        catch (...)
+        {
+            return E_ACCESSDENIED;
+        }
+
+        auto environmentOptions = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+        if (!environmentOptions)
+            return E_OUTOFMEMORY;
+
+        const HRESULT argsHr = environmentOptions->put_AdditionalBrowserArguments(
+            L"--autoplay-policy=no-user-gesture-required");
+        if (FAILED(argsHr))
+            return argsHr;
+
         return CreateCoreWebView2EnvironmentWithOptions(
-            nullptr, nullptr, nullptr,
+            nullptr, userDataPath.c_str(), environmentOptions.Get(),
             Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
                 [this](HRESULT hr, ICoreWebView2Environment* environment) -> HRESULT
                 {
@@ -247,6 +267,11 @@ int wmain(int argc, wchar_t** argv)
     host.output = argv[2];
     host.stopPath = argv[4];
     host.statusPath = argv[5];
+    wchar_t localAppData[MAX_PATH]{};
+    const DWORD localAppDataLength = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH);
+    if (localAppDataLength == 0 || localAppDataLength >= MAX_PATH)
+        return 1;
+    host.userDataPath = (std::filesystem::path(localAppData) / L"CRAY LDR" / L"Sample Grabber" / L"WebView2").wstring();
     wchar_t* end = nullptr;
     const auto duration = std::wcstoul(argv[3], &end, 10);
     if (host.url.rfind(L"https://", 0) != 0 && host.url.rfind(L"http://", 0) != 0)
