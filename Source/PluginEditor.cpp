@@ -3,6 +3,26 @@
 #include <array>
 #include <thread>
 #include <cstring>
+#if JUCE_WINDOWS
+ #include <Windows.h>
+#endif
+
+namespace
+{
+#if JUCE_WINDOWS
+juce::File getSampleGrabberModuleDirectory()
+{
+    HMODULE module = nullptr;
+    const auto address = reinterpret_cast<LPCWSTR> (&getSampleGrabberModuleDirectory);
+    if (! GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              address, &module))
+        return {};
+    wchar_t path[MAX_PATH] {};
+    const auto length = GetModuleFileNameW (module, path, MAX_PATH);
+    return length > 0 && length < MAX_PATH ? juce::File (juce::String (path)).getParentDirectory() : juce::File();
+}
+#endif
+}
 
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
@@ -109,7 +129,11 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     {
         audioProcessor.startPreview (startSlider.getValue(), endSlider.getValue());
     };
-    stopButton.onClick = [this] { audioProcessor.stopPreview(); };
+    stopButton.onClick = [this]
+    {
+        if (captureInProgress) requestCaptureStop();
+        else audioProcessor.stopPreview();
+    };
     exportButton.onClick = [this] { exportAndDrag(); };
 
     updateSelectionReadout();
@@ -332,6 +356,15 @@ void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
     draggingEnd = false;
 }
 
+SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
+{
+    if (captureInProgress)
+    {
+        requestCaptureStop();
+        webCaptureProcess.waitForProcessToFinish (2500);
+    }
+}
+
 void SampleGrabberAudioProcessorEditor::timerCallback()
 {
     const auto path = audioProcessor.getLoadedFilePath();
@@ -343,7 +376,10 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
 
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio());
-    stopButton.setEnabled (audioProcessor.isPreviewing());
+    stopButton.setButtonText (captureInProgress ? "STOP CAPTURE" : "STOP");
+    stopButton.setEnabled (captureInProgress || audioProcessor.isPreviewing());
+    if (captureInProgress && ! webCaptureProcess.isRunning())
+        finishWebCapture();
     exportButton.setEnabled (audioProcessor.hasSourceAudio());
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
         ? juce::Colour::fromRGB (66, 94, 57) : juce::Colour::fromRGB (34, 48, 37));
@@ -381,6 +417,76 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
         });
 }
 
+bool SampleGrabberAudioProcessorEditor::startWebCapture (const juce::String& address)
+{
+#if JUCE_WINDOWS
+    const auto moduleDir = getSampleGrabberModuleDirectory();
+    const auto hostExe = moduleDir.getChildFile ("CrayWebCaptureHost.exe");
+    if (! hostExe.existsAsFile())
+    {
+        fileLabel.setText ("Capture helper missing beside VST3 module", juce::dontSendNotification);
+        return false;
+    }
+    const auto downloads = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Downloads");
+    if (downloads.createDirectory().failed())
+        return false;
+    const auto unique = juce::String (juce::Time::getMillisecondCounter()) + "_"
+                      + juce::String (juce::Random::getSystemRandom().nextInt());
+    captureOutputFile = downloads.getChildFile ("capture_" + unique + ".wav");
+    captureStopFile = downloads.getChildFile ("capture_" + unique + ".stop");
+    captureStopFile.deleteFile();
+    juce::StringArray args { hostExe.getFullPathName(), address, captureOutputFile.getFullPathName(),
+                             "3600", captureStopFile.getFullPathName() };
+    if (! webCaptureProcess.start (args))
+    {
+        fileLabel.setText ("Could not start hidden WebView2 host", juce::dontSendNotification);
+        return false;
+    }
+    captureInProgress = true;
+    captureStopRequested = false;
+    fetchUrlButton.setEnabled (false);
+    fileLabel.setText ("Opening page / waiting for audio...", juce::dontSendNotification);
+    return true;
+#else
+    juce::ignoreUnused (address);
+    return false;
+#endif
+}
+
+void SampleGrabberAudioProcessorEditor::requestCaptureStop()
+{
+    if (! captureInProgress || captureStopRequested)
+        return;
+    captureStopRequested = true;
+    captureStopFile.replaceWithText ("stop");
+    fileLabel.setText ("Finalizing WAV...", juce::dontSendNotification);
+}
+
+void SampleGrabberAudioProcessorEditor::finishWebCapture()
+{
+    captureInProgress = false;
+    fetchUrlButton.setEnabled (true);
+    const auto exitCode = webCaptureProcess.getExitCode();
+    if (exitCode == 0 && captureOutputFile.existsAsFile() && captureOutputFile.getSize() > 44
+        && audioProcessor.loadAudioFile (captureOutputFile))
+    {
+        startSlider.setValue (0.0, juce::dontSendNotification);
+        endSlider.setValue (1.0, juce::dontSendNotification);
+        audioProcessor.setSelection (0.0, 1.0);
+        updateSelectionReadout();
+        fileLabel.setText (audioProcessor.getLoadedFileName(), juce::dontSendNotification);
+        repaint();
+    }
+    else
+    {
+        fileLabel.setText ("No decodable audio captured", juce::dontSendNotification);
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
+            "The page may require playback interaction, authentication, or may not expose capturable audio. DRM is not bypassed.");
+    }
+    captureStopFile.deleteFile();
+}
+
 void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
 {
     const auto address = urlInput.getText().trim();
@@ -396,6 +502,13 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
 
     auto extension = juce::File (sourceUrl.getFileName()).getFileExtension()
                          .toLowerCase().trimCharactersAtStart (".");
+    const bool directAudioFile = extension == "wav" || extension == "aif" || extension == "aiff"
+                              || extension == "flac" || extension == "ogg";
+    if (! directAudioFile)
+    {
+        startWebCapture (address);
+        return;
+    }
     const auto downloads = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
         .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Downloads");
 
