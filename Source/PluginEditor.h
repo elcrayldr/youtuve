@@ -8,7 +8,7 @@ class SampleGrabberAudioProcessorEditor final : public juce::AudioProcessorEdito
 {
 public:
     explicit SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor&);
-    ~SampleGrabberAudioProcessorEditor() override = default;
+    ~SampleGrabberAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -20,6 +20,9 @@ private:
     void timerCallback() override;
     void chooseAudioFile();
     void fetchDirectAudioUrl();
+    bool startWebCapture (const juce::String& address);
+    void requestCaptureStop();
+    void finishWebCapture();
     void exportAndDrag();
     void updateSelectionReadout();
     void setSelectionFromWaveform (int x);
@@ -42,6 +45,11 @@ private:
     juce::Label endLabel;
     juce::Label selectionInfo;
     juce::File lastExportedFile;
+    juce::ChildProcess webCaptureProcess;
+    juce::File captureOutputFile;
+    juce::File captureStopFile;
+    bool captureInProgress = false;
+    bool captureStopRequested = false;
     bool draggingStart = false;
     bool draggingEnd = false;
 
