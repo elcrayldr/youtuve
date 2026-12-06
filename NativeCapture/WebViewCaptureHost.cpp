@@ -38,6 +38,7 @@ struct Host
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> webview;
     HANDLE captureProcess = nullptr;
+    HANDLE captureJob = nullptr;
     bool navigationHandled = false;
     bool playbackRequestAttempted = false;
     bool mediaEndSignaled = false;
@@ -187,15 +188,53 @@ struct Host
             std::to_wstring(GetCurrentProcessId()) + L" \"" + output + L"\" " +
             std::to_wstring(seconds) + L" \"" + stopPath + L"\" \"" + statusPath + L"\"";
 
+        captureJob = CreateJobObjectW(nullptr, nullptr);
+        if (captureJob != nullptr)
+        {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if (!SetInformationJobObject(captureJob, JobObjectExtendedLimitInformation,
+                                         &limits, sizeof(limits)))
+            {
+                CloseHandle(captureJob);
+                captureJob = nullptr;
+            }
+        }
+
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process{};
         if (!CreateProcessW(captureExe.c_str(), command.data(), nullptr, nullptr, FALSE,
-                            CREATE_NO_WINDOW, nullptr, captureExe.parent_path().c_str(),
+                            CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, captureExe.parent_path().c_str(),
                             &startup, &process))
         {
+            if (captureJob != nullptr)
+            {
+                CloseHandle(captureJob);
+                captureJob = nullptr;
+            }
             writeHostStatus(statusPath, "CAPTURE_START_FAILED");
             return HRESULT_FROM_WIN32(GetLastError());
+        }
+
+        if (captureJob != nullptr && !AssignProcessToJobObject(captureJob, process.hProcess))
+        {
+            CloseHandle(captureJob);
+            captureJob = nullptr;
+        }
+
+        if (ResumeThread(process.hThread) == static_cast<DWORD>(-1))
+        {
+            const HRESULT resumeHr = HRESULT_FROM_WIN32(GetLastError());
+            TerminateProcess(process.hProcess, 1);
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+            if (captureJob != nullptr)
+            {
+                CloseHandle(captureJob);
+                captureJob = nullptr;
+            }
+            return resumeHr;
         }
 
         CloseHandle(process.hThread);
@@ -310,6 +349,11 @@ struct Host
         controller.Reset();
         if (window != nullptr)
             DestroyWindow(window);
+        if (captureJob != nullptr)
+        {
+            CloseHandle(captureJob);
+            captureJob = nullptr;
+        }
         if (comInitialized)
             CoUninitialize();
     }
