@@ -99,4 +99,18 @@ if (WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:CrayWebCaptureHost>" "$<TARGET_FILE_DIR:CRAY_LDR_SAMPLE_GRABBER_VST3>"
         VERBATIM)
+
+    # JUCE's copy-after-build destination is stored on the actual plugin target.
+    # Copy helpers there too, after JUCE has installed the VST3 bundle.
+    get_target_property(CRAY_LDR_VST3_COPY_DIR CRAY_LDR_SAMPLE_GRABBER_VST3 JUCE_PLUGIN_COPY_DIR)
+    if (CRAY_LDR_VST3_COPY_DIR)
+        add_custom_command(TARGET CRAY_LDR_SAMPLE_GRABBER_VST3 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:CrayProcessCapture>"
+                "${CRAY_LDR_VST3_COPY_DIR}/CRAY LDR Sample Grabber.vst3/Contents/x86_64-win"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:CrayWebCaptureHost>"
+                "${CRAY_LDR_VST3_COPY_DIR}/CRAY LDR Sample Grabber.vst3/Contents/x86_64-win"
+            VERBATIM)
+    endif()
 endif()
