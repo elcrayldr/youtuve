@@ -425,7 +425,11 @@ int wmain(int argc, wchar_t* argv[])
         else if (hr == HRESULT_FROM_WIN32(ERROR_NO_DATA))
             writeStatus(argv[6], L"NO_AUDIO");
         else
-            writeStatus(argv[6], L"ERROR");
+        {
+            wchar_t diagnostic[32]{};
+            swprintf_s(diagnostic, L"ERROR_%08X", static_cast<unsigned int>(hr));
+            writeStatus(argv[6], diagnostic);
+        }
         std::wcerr << L"Process loopback capture failed: 0x"
                    << std::hex << static_cast<unsigned long>(hr) << L"\n";
         return 1;
