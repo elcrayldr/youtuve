@@ -296,6 +296,181 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
         });
 }
 
+void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
+{
+    const auto address = urlInput.getText().trim();
+    const juce::URL sourceUrl (address);
+    const auto scheme = sourceUrl.getScheme().toLowerCase();
+
+    if (! sourceUrl.isWellFormed() || (scheme != "https" && scheme != "http"))
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+            "Sample Grabber", "Enter a valid direct HTTP or HTTPS audio-file URL. Video pages and streaming platforms are not supported.");
+        return;
+    }
+
+    auto extension = juce::File (sourceUrl.getFileName()).getFileExtension()
+                         .toLowerCase().trimCharactersAtStart (".");
+    const auto downloads = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Downloads");
+
+    if (downloads.createDirectory().failed())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+            "Sample Grabber", "The download folder could not be created.");
+        return;
+    }
+
+    const auto unique = juce::String (juce::Time::getMillisecondCounter())
+                      + "_" + juce::String (juce::Random::getSystemRandom().nextInt());
+    const juce::File temporaryFile = downloads.getChildFile ("remote_" + unique + ".part");
+
+    fetchUrlButton.setEnabled (false);
+    fileLabel.setText ("Downloading direct audio URL...", juce::dontSendNotification);
+
+    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
+    std::thread ([safeThis, sourceUrl, temporaryFile, extension, unique]
+    {
+        juce::String error;
+        juce::String contentType;
+        juce::String finalExtension = extension;
+        juce::StringPairArray responseHeaders;
+        int statusCode = 0;
+
+        const auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
+            .withConnectionTimeoutMs (15000)
+            .withNumRedirectsToFollow (5)
+            .withResponseHeaders (&responseHeaders)
+            .withStatusCode (&statusCode);
+
+        auto input = sourceUrl.createInputStream (options);
+        if (input == nullptr)
+        {
+            error = "The URL could not be opened. Check the address and server permissions.";
+        }
+        else if (statusCode != 0 && (statusCode < 200 || statusCode >= 300))
+        {
+            error = "The server returned HTTP " + juce::String (statusCode) + ".";
+        }
+        else
+        {
+            const auto keys = responseHeaders.getAllKeys();
+            for (const auto& key : keys)
+                if (key.equalsIgnoreCase ("Content-Type"))
+                    contentType = responseHeaders.getValue (key, {}).upToFirstOccurrenceOf (";", false, false).trim();
+
+            if (finalExtension.isEmpty())
+            {
+                if (contentType.containsIgnoreCase ("wav")) finalExtension = "wav";
+                else if (contentType.containsIgnoreCase ("aiff")) finalExtension = "aiff";
+                else if (contentType.containsIgnoreCase ("flac")) finalExtension = "flac";
+                else if (contentType.containsIgnoreCase ("ogg")) finalExtension = "ogg";
+            }
+
+            const auto supportedExtension = finalExtension == "wav" || finalExtension == "aif"
+                || finalExtension == "aiff" || finalExtension == "flac" || finalExtension == "ogg";
+            const auto audioMime = contentType.startsWithIgnoreCase ("audio/")
+                || contentType.equalsIgnoreCase ("application/octet-stream")
+                || contentType.equalsIgnoreCase ("binary/octet-stream");
+
+            if (! supportedExtension || (! contentType.isEmpty() && ! audioMime))
+            {
+                error = "The URL does not point to a supported direct audio file (WAV, AIFF, FLAC or OGG).";
+            }
+            else
+            {
+                std::unique_ptr<juce::FileOutputStream> output (temporaryFile.createOutputStream());
+                if (output == nullptr)
+                {
+                    error = "The audio could not be written to the download folder.";
+                }
+                else
+                {
+                    std::array<char, 65536> buffer {};
+                    int64_t totalBytes = 0;
+                    bool writeOk = true;
+                    constexpr int64_t maxDownloadBytes = 512ll * 1024ll * 1024ll;
+
+                    for (;;)
+                    {
+                        const auto bytesRead = input->read (buffer.data(), static_cast<int> (buffer.size()));
+                        if (bytesRead <= 0)
+                            break;
+
+                        totalBytes += bytesRead;
+                        if (totalBytes > maxDownloadBytes)
+                        {
+                            error = "The direct audio file exceeds the 512 MB download limit.";
+                            writeOk = false;
+                            break;
+                        }
+
+                        if (! output->write (buffer.data(), static_cast<size_t> (bytesRead)))
+                        {
+                            error = "A disk write error interrupted the download.";
+                            writeOk = false;
+                            break;
+                        }
+                    }
+
+                    if (writeOk && (totalBytes < 44 || ! output->flush()))
+                    {
+                        error = "The server returned an empty or incomplete audio file.";
+                        writeOk = false;
+                    }
+
+                    output.reset();
+                    input.reset();
+
+                    if (writeOk)
+                    {
+                        const auto finalFile = temporaryFile.getSiblingFile ("remote_" + unique + "." + finalExtension);
+                        if (! temporaryFile.moveFileTo (finalFile))
+                            error = "The downloaded audio could not be finalized.";
+                        else
+                        {
+                            juce::MessageManager::callAsync ([safeThis, finalFile]
+                            {
+                                if (safeThis == nullptr)
+                                    return;
+
+                                safeThis->fetchUrlButton.setEnabled (true);
+                                if (! safeThis->audioProcessor.loadAudioFile (finalFile))
+                                {
+                                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                                        "Sample Grabber", "The download is not a valid supported audio file.");
+                                    safeThis->fileLabel.setText ("Unsupported or corrupt audio", juce::dontSendNotification);
+                                    return;
+                                }
+
+                                safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
+                                safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
+                                safeThis->audioProcessor.setSelection (0.0, 1.0);
+                                safeThis->updateSelectionReadout();
+                                safeThis->fileLabel.setText (safeThis->audioProcessor.getLoadedFileName(),
+                                                              juce::dontSendNotification);
+                                safeThis->repaint();
+                            });
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        temporaryFile.deleteFile();
+        juce::MessageManager::callAsync ([safeThis, error]
+        {
+            if (safeThis == nullptr)
+                return;
+            safeThis->fetchUrlButton.setEnabled (true);
+            safeThis->fileLabel.setText ("URL import failed", juce::dontSendNotification);
+            juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                "Sample Grabber", error.isNotEmpty() ? error : "The direct audio URL could not be imported.");
+        });
+    }).detach();
+}
+
 void SampleGrabberAudioProcessorEditor::exportAndDrag()
 {
     if (! audioProcessor.hasSourceAudio())
