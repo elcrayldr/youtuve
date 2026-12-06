@@ -20,7 +20,7 @@ private:
 
     SampleGrabberAudioProcessor& audioProcessor;
     juce::TextButton loadButton { "LOAD AUDIO" };
-    juce::TextButton previewButton { "PREVIEW" };
+    juce::TextButton previewButton { "PREVIEW SELECTION" };
     juce::TextButton stopButton { "STOP" };
     juce::TextButton exportButton { "EXPORT + DRAG" };
     juce::Slider startSlider;
