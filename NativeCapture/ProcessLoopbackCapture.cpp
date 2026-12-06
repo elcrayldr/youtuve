@@ -79,6 +79,7 @@ class ActivationHandler final :
 {
 public:
     explicit ActivationHandler(HANDLE completed) : completed_(completed) {}
+    ~ActivationHandler() { if (completed_ != nullptr) CloseHandle(completed_); }
 
     STDMETHODIMP ActivateCompleted(IActivateAudioInterfaceAsyncOperation* operation) override
     {
@@ -124,9 +125,20 @@ public:
             return HRESULT_FROM_WIN32(GetLastError());
         }
 
-        auto handler = Make<ActivationHandler>(activationEvent);
+        HANDLE handlerEvent = nullptr;
+        if (!DuplicateHandle(GetCurrentProcess(), activationEvent, GetCurrentProcess(),
+                             &handlerEvent, 0, FALSE, DUPLICATE_SAME_ACCESS))
+        {
+            const HRESULT duplicateHr = HRESULT_FROM_WIN32(GetLastError());
+            CloseHandle(activationEvent);
+            if (uninitializeCom) CoUninitialize();
+            return duplicateHr;
+        }
+
+        auto handler = Make<ActivationHandler>(handlerEvent);
         if (!handler)
         {
+            CloseHandle(handlerEvent);
             CloseHandle(activationEvent);
             if (uninitializeCom) CoUninitialize();
             return E_OUTOFMEMORY;
@@ -208,8 +220,8 @@ public:
             _wfopen_s(&output, outputPath.c_str(), L"wb+");
             if (output == nullptr)
                 hr = HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-            else
-                writeWaveHeader(output, 0);
+            else if (!writeWaveHeader(output, 0))
+                hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
         }
 
         if (SUCCEEDED(hr))
