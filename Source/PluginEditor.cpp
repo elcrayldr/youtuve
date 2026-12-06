@@ -413,13 +413,22 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
                         }
                     }
 
-                    if (writeOk && (totalBytes < 44 || ! output->flush()))
+                    if (writeOk && totalBytes < 44)
                     {
                         error = "The server returned an empty or incomplete audio file.";
                         writeOk = false;
                     }
 
+                    if (writeOk)
+                        output->flush();
+
                     output.reset();
+
+                    if (writeOk && (! temporaryFile.existsAsFile() || temporaryFile.getSize() < 44))
+                    {
+                        error = "The downloaded audio could not be flushed to disk.";
+                        writeOk = false;
+                    }
                     input.reset();
 
                     if (writeOk)
