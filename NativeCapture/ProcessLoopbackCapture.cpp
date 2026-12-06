@@ -231,6 +231,7 @@ public:
                 static_cast<ULONGLONG>(durationSeconds) * 1000ull;
             std::uint64_t totalBytes = 0;
             bool captureFailed = false;
+            bool nonSilentAudioDetected = false;
 
             while (GetTickCount64() < deadline)
             {
@@ -296,10 +297,26 @@ public:
                             left -= chunk;
                         }
                     }
-                    else if (bytes > 0 && std::fwrite(data, 1, bytes, output) != bytes)
+                    else if (bytes > 0)
                     {
-                        hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
-                        captureFailed = true;
+                        if (std::fwrite(data, 1, bytes, output) != bytes)
+                        {
+                            hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
+                            captureFailed = true;
+                        }
+                        else
+                        {
+                            const auto* samples = reinterpret_cast<const std::int16_t*>(data);
+                            const auto sampleCount = bytes / sizeof(std::int16_t);
+                            for (std::size_t sample = 0; sample < sampleCount; ++sample)
+                            {
+                                if (std::abs(static_cast<int>(samples[sample])) >= 2)
+                                {
+                                    nonSilentAudioDetected = true;
+                                    break;
+                                }
+                            }
+                        }
                     }
 
                     captureClient->ReleaseBuffer(frames);
@@ -321,12 +338,13 @@ public:
 
             audioClient->Stop();
             if (!captureFailed)
-                hr = S_OK;
+                hr = nonSilentAudioDetected ? S_OK : HRESULT_FROM_WIN32(ERROR_NO_DATA);
 
             if (output != nullptr)
             {
-                if (totalBytes <= 0xFFFFFFFFull)
-                    writeWaveHeader(output, static_cast<std::uint32_t>(totalBytes));
+                if (totalBytes <= 0xFFFFFFFFull
+                    && !writeWaveHeader(output, static_cast<std::uint32_t>(totalBytes)))
+                    hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
                 std::fclose(output);
                 output = nullptr;
             }
