@@ -135,7 +135,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
 void SampleGrabberAudioProcessorEditor::chooseAudioFile()
 {
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Select audio file", juce::File{}, "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
+        "Select audio file", juce::File{}, "*.wav;*.aif;*.aiff;*.flac;*.ogg");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this, chooser] (const juce::FileChooser& fc)
                           {
