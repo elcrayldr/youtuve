@@ -4,6 +4,7 @@
 #include <WebView2EnvironmentOptions.h>
 
 #include <cwchar>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
