@@ -176,7 +176,8 @@ struct Host
                 [this](HRESULT scriptResult, LPCWSTR) -> HRESULT
                 {
                     if (FAILED(scriptResult))
-                        writeStatus(statusPath, L"PLAYBACK_REQUEST_FAILED");
+                        std::wcerr << L"WebView2 playback request failed: 0x"
+                                   << std::hex << static_cast<unsigned long>(scriptResult) << L"\\n";
                     return S_OK;
                 }).Get());
     }
