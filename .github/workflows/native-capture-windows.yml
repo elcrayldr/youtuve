@@ -13,22 +13,27 @@ permissions:
 
 jobs:
   build-native-capture:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configure native capture
-        run: cmake -S NativeCapture -B build-native -A x64 -DCMAKE_BUILD_TYPE=Release
-      - name: Build native capture
-        run: cmake --build build-native --config Release --parallel 2
-      - name: Upload native capture
+      - name: Configure native capture and WebView2 host
+        run: cmake -S . -B build-native -A x64 -DCMAKE_BUILD_TYPE=Release
+      - name: Build native capture and WebView2 host
+        run: cmake --build build-native --config Release --target CrayProcessCapture CrayWebCaptureHost --parallel 2
+      - name: Upload native capture tools
         uses: actions/upload-artifact@v4
         with:
-          name: cray-process-capture-windows-x64
-          path: build-native/Release/CrayProcessCapture.exe
+          name: cray-sample-grabber-native-tools-windows-x64
+          path: |
+            build-native/Release/CrayProcessCapture.exe
+            build-native/Release/CrayWebCaptureHost.exe
+          if-no-files-found: error
 
   build-vst3:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,5 +45,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cray-ldr-sample-grabber-vst3-windows-x64
-          if-no-files-found: warn
-          path: build-vst/**/*.vst3/**
+          path: build-vst/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/
+          if-no-files-found: error
