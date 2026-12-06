@@ -22,6 +22,21 @@ jobs:
         run: cmake -S . -B build-native -A x64 -DCMAKE_BUILD_TYPE=Release
       - name: Build native capture and WebView2 host
         run: cmake --build build-native --config Release --target CrayProcessCapture CrayWebCaptureHost --parallel 2
+      - name: Ensure Windows audio services are running
+        shell: pwsh
+        run: |
+          $requiredServices = @("AudioEndpointBuilder", "Audiosrv")
+          foreach ($serviceName in $requiredServices) {
+            $service = Get-Service -Name $serviceName -ErrorAction Stop
+            if ($service.StartType -eq "Disabled") {
+              Set-Service -Name $serviceName -StartupType Manual
+            }
+            if ($service.Status -ne "Running") {
+              Start-Service -Name $serviceName
+            }
+            (Get-Service -Name $serviceName).WaitForStatus("Running", [TimeSpan]::FromSeconds(15))
+          }
+          Get-Service -Name $requiredServices | Format-Table Name, Status, StartType
       - name: End-to-end hidden WebView2 and process-loopback test
         shell: pwsh
         run: |
