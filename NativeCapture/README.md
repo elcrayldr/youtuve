@@ -1,41 +1,32 @@
-# CRAY LDR Process Capture — native proof of concept
+# CRAY LDR native process capture — prototype
 
-Command line:
+## Executables
 
-    CrayProcessCapture.exe --capture <PID> <output.wav> <seconds>
+- `CrayProcessCapture.exe`: captures a target PID and its descendants using Windows WASAPI Process Loopback and writes 48 kHz stereo PCM WAV.
+- `CrayWebCaptureHost.exe`: creates an invisible WebView2 controller, navigates to an HTTP(S) URL, then launches the process capture helper against its own PID after successful navigation.
 
-This test harness captures the specified process and its child-process tree through
-ActivateAudioInterfaceAsync with AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK.
-It does not open the default Windows render endpoint and does not record unrelated
-applications.
+Both executables must be in the same directory. The Microsoft Edge WebView2 Evergreen Runtime must be installed.
+
+## Developer invocation
+
+```powershell
+.\CrayWebCaptureHost.exe "https://example.com/audio-page" "$env:TEMP\sample-grabber-test.wav" 20
+```
+
+Duration is currently fixed at process launch (1–3600 seconds). This is a developer harness, not yet the final VST workflow.
 
 ## Requirements
 
 - Windows 10 build 20348 or later.
-- Windows SDK with audioclientactivationparams.h.
-- Visual Studio 2022 / MSVC.
-- The target process must actually render audio. A silent process produces silence.
+- Visual Studio 2022 / MSVC and a recent Windows SDK.
+- Microsoft Edge WebView2 Evergreen Runtime on the test machine.
 
-## Current scope
+## Not yet implemented or validated
 
-This is a capture-engine test harness, not yet the finished URL-to-WAV workflow.
-It deliberately accepts a PID so the capture engine can be tested without claiming
-that WebView2 process ownership, autoplay, DRM-protected media, or VST/helper IPC
-integration have already been solved.
+- The VST does not yet launch this host or receive its output file.
+- There is no VST-to-helper named-pipe control channel.
+- Navigation completion does not prove that media playback has started or that non-silent audio samples are arriving.
+- Autoplay, authentication, cookies, site-specific player behavior, and protected/DRM media can prevent capture. This implementation does not bypass DRM.
+- Process-tree isolation and silent-window playback still require validation on a real Windows machine with two independent audio sources.
 
-The next integration stage is to launch a dedicated WebView2 helper, pass its root PID
-to this capture engine, and return a finalized WAV plus progress/state messages to
-the VST over a named pipe. Do not use endpoint loopback as a substitute.
-
-## Smoke test
-
-After building the standalone target from the repository root:
-
-    cmake -S NativeCapture -B build-native -A x64 -DCMAKE_BUILD_TYPE=Release
-    cmake --build build-native --config Release
-    powershell -ExecutionPolicy Bypass -File NativeCapture/SmokeTest.ps1
-
-The script generates a temporary 440 Hz WAV, plays it from a separate PowerShell
-process, captures that process by PID, and checks that the resulting WAV contains
-non-silent PCM data. This verifies signal acquisition, not full isolation from
-unrelated processes; run TEST_PLAN.md for that separate test.
+The WebView2 SDK is fetched only for compilation; it is not the browser runtime. Do not mark the product feature complete until the full URL → playback → non-silent WAV → VST waveform path has been tested.
