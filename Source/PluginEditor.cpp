@@ -8,7 +8,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 {
     setSize (820, 760);
     setResizable (true, true);
-    setResizeLimits (620, 620, 1600, 1500);
+    setResizeLimits (620, 760, 1600, 1500);
 
     for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
@@ -569,42 +569,35 @@ void SampleGrabberAudioProcessorEditor::exportAndDrag()
     if (! audioProcessor.hasSourceAudio())
         return;
 
+    auto exportFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Exports");
+
+    if (exportFolder.createDirectory().failed())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+            "Sample Grabber", "The export folder could not be created.");
+        return;
+    }
+
     auto baseName = juce::File (audioProcessor.getLoadedFilePath()).getFileNameWithoutExtension();
     if (baseName.isEmpty())
         baseName = "CRAY_LDR_SAMPLE";
 
-    auto chooser = std::make_shared<juce::FileChooser> (
-        "Export selected region",
-        juce::File::getSpecialLocation (juce::File::userMusicDirectory)
-            .getChildFile (baseName + "_sample.wav"), "*.wav");
+    const auto unique = juce::String (juce::Time::getMillisecondCounter())
+                      + "_" + juce::String (juce::Random::getSystemRandom().nextInt());
+    const auto destination = exportFolder.getChildFile (baseName + "_" + unique + ".wav");
 
-    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode
-                              | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safeThis, chooser] (const juce::FileChooser& fc)
-        {
-            if (safeThis == nullptr)
-                return;
+    const auto depth = bitDepthBox.getSelectedId();
+    const auto mono = monoButton.getToggleState();
+    if (! audioProcessor.exportSelection (destination,
+            startSlider.getValue(), endSlider.getValue(), depth, mono))
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+            "Sample Grabber", "The selected region could not be exported.");
+        return;
+    }
 
-            auto destination = fc.getResult();
-            if (destination == juce::File{})
-                return;
-            if (! destination.hasFileExtension ("wav"))
-                destination = destination.withFileExtension ("wav");
-
-            const auto depth = safeThis->bitDepthBox.getSelectedId();
-            const auto mono = safeThis->monoButton.getToggleState();
-            if (! safeThis->audioProcessor.exportSelection (destination,
-                    safeThis->startSlider.getValue(), safeThis->endSlider.getValue(), depth, mono))
-            {
-                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-                    "Sample Grabber", "The selected region could not be exported.");
-                return;
-            }
-
-            safeThis->lastExportedFile = destination;
-            juce::DragAndDropContainer::performExternalDragDropOfFiles (
-                juce::StringArray { destination.getFullPathName() }, true, safeThis.getComponent());
-        });
+    lastExportedFile = destination;
+    juce::DragAndDropContainer::performExternalDragDropOfFiles (
+        juce::StringArray { destination.getFullPathName() }, true, this);
 }
