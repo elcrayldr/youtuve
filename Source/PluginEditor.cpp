@@ -524,6 +524,8 @@ void SampleGrabberAudioProcessorEditor::finishWebCapture()
             reason = "The page could not be loaded. Check the URL, network access, and any site restrictions.";
         else if (status == "HELPER_MISSING")
             reason = "The native capture helper is missing from the VST3 module folder. Reinstall the complete plugin package.";
+        else if (status == "ERROR_88890010")
+            reason = "The Windows Audio service (Audiosrv) is not running. Start the Windows Audio service and try again.";
         else if (status == "CAPTURE_START_FAILED" || status == "ERROR" || status.startsWith ("ERROR_"))
             reason = "Windows process-loopback capture failed (" + status + "). Check Windows audio services and process-loopback support.";
         else if (status == "NO_AUDIO")
