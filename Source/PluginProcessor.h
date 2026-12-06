@@ -32,20 +32,24 @@ public:
 
     bool loadAudioFile (const juce::File& file);
     bool exportSelection (const juce::File& destination, double start01, double end01);
-    void startPreview();
+    void startPreview (double start01, double end01);
     void stopPreview();
+
     bool isPreviewing() const noexcept { return previewing.load(); }
-    const juce::AudioBuffer<float>& getSourceBuffer() const noexcept { return sourceBuffer; }
+    bool hasSourceAudio() const;
+    juce::Array<float> getWaveformPeaks (int numberOfPoints) const;
     juce::String getLoadedFileName() const;
+    juce::String getLoadedFilePath() const;
     double getSourceSampleRate() const noexcept { return sourceSampleRate; }
 
 private:
     juce::AudioFormatManager formatManager;
     juce::AudioBuffer<float> sourceBuffer;
-    juce::String loadedFileName;
+    juce::String loadedFilePath;
     double sourceSampleRate = 44100.0;
     double hostSampleRate = 44100.0;
     std::atomic<double> playbackPosition { 0.0 };
+    std::atomic<double> previewEndPosition { 0.0 };
     std::atomic<bool> previewing { false };
     juce::CriticalSection sourceLock;
 
