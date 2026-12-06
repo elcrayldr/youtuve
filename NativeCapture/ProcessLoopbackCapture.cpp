@@ -8,12 +8,14 @@
 #include <audioclientactivationparams.h>
 #include <mmdeviceapi.h>
 #include <propidl.h>
-#include <wrl.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cwchar>
 #include <iostream>
 #include <string>
 #include <vector>
