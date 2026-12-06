@@ -3,7 +3,7 @@
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setSize (760, 440);
+    setSize (760, 520);
 
     for (auto* button : { &loadButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
