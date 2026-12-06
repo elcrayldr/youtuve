@@ -45,6 +45,7 @@ public:
 private:
     juce::AudioFormatManager formatManager;
     juce::AudioBuffer<float> sourceBuffer;
+    juce::Array<float> waveformCache;
     juce::String loadedFilePath;
     double sourceSampleRate = 44100.0;
     double hostSampleRate = 44100.0;
