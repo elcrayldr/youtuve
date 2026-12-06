@@ -564,7 +564,6 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
                     }
                 }
             }
-        }
 
         temporaryFile.deleteFile();
         juce::MessageManager::callAsync ([safeThis, error]
