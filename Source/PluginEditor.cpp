@@ -20,10 +20,10 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
     urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (230, 226, 204));
     urlInput.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour::fromRGB (255, 249, 224));
-    urlInput.setFont (juce::FontOptions ("Segoe Print", 13.0f));
+    urlInput.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
     fileLabel.setText ("No audio loaded", juce::dontSendNotification);
     fileLabel.setColour (juce::Label::textColourId, juce::Colour::fromRGB (245, 241, 220));
-    fileLabel.setFont (juce::FontOptions ("Segoe Print", 13.0f));
+    fileLabel.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
     fileLabel.setJustificationType (juce::Justification::centredLeft);
 
     for (auto* slider : { &startSlider, &endSlider })
@@ -43,12 +43,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     {
         addAndMakeVisible (*label);
         label->setColour (juce::Label::textColourId, juce::Colour::fromRGB (235, 231, 210));
-        label->setFont (juce::FontOptions ("Segoe Print", 12.0f));
+        label->setFont (juce::FontOptions (12.0f).withName ("Segoe Print"));
     }
     startLabel.setText ("START", juce::dontSendNotification);
     endLabel.setText ("END", juce::dontSendNotification);
     selectionInfo.setJustificationType (juce::Justification::centredRight);
-    selectionInfo.setFont (juce::FontOptions ("Segoe Print", 11.0f));
+    selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Segoe Print"));
 
     addAndMakeVisible (snapButton);
     addAndMakeVisible (monoButton);
@@ -161,9 +161,9 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     g.setColour (chalk.withAlpha (0.92f));
-    g.setFont (juce::FontOptions ("Segoe Print", 31.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions (31.0f, juce::Font::bold).withName ("Segoe Print"));
     g.drawText ("CRAY LDR", 35, 27, 330, 43, juce::Justification::left);
-    g.setFont (juce::FontOptions ("Segoe Print", 13.0f));
+    g.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
     g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 39, 72, 550, 23,
                 juce::Justification::left);
 
@@ -231,19 +231,19 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     else
     {
         g.setColour (chalk.withAlpha (0.76f));
-        g.setFont (juce::FontOptions ("Segoe Print", 14.0f));
+        g.setFont (juce::FontOptions (14.0f).withName ("Segoe Print"));
         g.drawText ("OPEN AUDIO  •  WAV / AIFF / FLAC / OGG",
                     wave, juce::Justification::centred);
     }
 
     g.setColour (chalk.withAlpha (0.76f));
-    g.setFont (juce::FontOptions ("Segoe Print", 10.5f));
+    g.setFont (juce::FontOptions (10.5f).withName ("Segoe Print"));
     g.drawText ("DRAG THE CHALK MARKERS TO SET THE REGION",
                 wave.getX(), wave.getBottom() + 7, wave.getWidth(), 18,
                 juce::Justification::centred);
 
     g.setColour (chalk.withAlpha (0.55f));
-    g.setFont (juce::FontOptions ("Segoe Print", 10.0f));
+    g.setFont (juce::FontOptions (10.0f).withName ("Segoe Print"));
     g.drawText ("LOCAL AUDIO  •  WAV EXPORT  •  SAMPLE-ACCURATE REGION",
                 35, getHeight() - 38, getWidth() - 70, 18, juce::Justification::centred);
 }
