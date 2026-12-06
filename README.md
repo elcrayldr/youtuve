@@ -35,3 +35,7 @@ See [docs/BUILDING_WINDOWS.md](docs/BUILDING_WINDOWS.md). A successful GitHub Ac
 ## Validation rule
 
 A successful CI compile is not proof that the plugin works in FL Studio or Cubase. Host validation must be reported separately and only after an actual test in each DAW.
+
+
+## CI validation
+The `ci/validate-sample-grabber` pull request validates the current Windows x64 VST3 source tree.
