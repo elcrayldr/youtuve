@@ -4,7 +4,7 @@ VST3 audio-sampling workstation for importing audio sources the user is authoris
 
 ## Current development status
 
-**Phase 0 — project foundation.** Product requirements and implementation boundaries are being established. No compiled plugin or working binary is claimed at this stage.
+**Prototype v0.2 — source implementation in progress.** The current source includes local-file loading, waveform peak rendering, normalized start/end selection, selection-only preview, 24-bit WAV region export, file drag-and-drop handoff and source-path project-state persistence. These features still require a successful Windows build and in-host validation. No compiled or tested binary is claimed yet.
 
 ## Target platform
 
@@ -13,15 +13,16 @@ VST3 audio-sampling workstation for importing audio sources the user is authoris
 - FL Studio and Cubase
 - JUCE 8.0.6, C++17, CMake
 - Visual Studio 2022 / MSVC
-- GitHub Actions for reproducible builds
+- GitHub Actions for reproducible builds and VST3 artifact publishing
 
-## Core workflow
+## Current workflow
 
-1. Load a local audio file or a direct audio URL that permits access.
-2. Inspect its waveform and audition it inside the plugin.
-3. Set start and end points with sample-accurate bounds.
-4. Export the selected region as WAV (PCM 16/24/32-bit or float where supported).
-5. Drag the rendered WAV from the plugin into FL Studio or Cubase.
+1. Load a supported local audio file.
+2. Inspect its waveform.
+3. Set start and end points with the selection controls.
+4. Preview only the selected region through the plugin output.
+5. Export the region as WAV PCM 24-bit.
+6. Drag the rendered WAV from the plugin into FL Studio or Cubase.
 
 ## Source policy
 
@@ -29,7 +30,7 @@ The plugin must not bypass DRM, login walls, paywalls, access controls, or platf
 
 ## Build
 
-The project uses CMake and JUCE. See `docs/TECHNICAL_ARCHITECTURE.md` and `docs/PRODUCT_SPEC.md` before implementation.
+See [docs/BUILDING_WINDOWS.md](docs/BUILDING_WINDOWS.md). A successful GitHub Actions build should publish a downloadable VST3 artifact.
 
 ## Validation rule
 
