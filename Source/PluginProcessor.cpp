@@ -252,7 +252,6 @@ juce::String SampleGrabberAudioProcessor::getLoadedFileName() const
     if (source != nullptr && source->path.isNotEmpty())
         return juce::File (source->path).getFileName();
 
-    juce::MemoryBlock state;
     return {};
 }
 
