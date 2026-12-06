@@ -2,6 +2,7 @@
 #include <cmath>
 #include <array>
 #include <thread>
+#include <cstring>
 
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
@@ -443,27 +444,10 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
                 if (key.equalsIgnoreCase ("Content-Type"))
                     contentType = responseHeaders.getValue (key, {}).upToFirstOccurrenceOf (";", false, false).trim();
 
-            if (finalExtension.isEmpty())
-            {
-                if (contentType.containsIgnoreCase ("wav")) finalExtension = "wav";
-                else if (contentType.containsIgnoreCase ("aiff")) finalExtension = "aiff";
-                else if (contentType.containsIgnoreCase ("flac")) finalExtension = "flac";
-                else if (contentType.containsIgnoreCase ("ogg")) finalExtension = "ogg";
-            }
-
-            const auto supportedExtension = finalExtension == "wav" || finalExtension == "aif"
-                || finalExtension == "aiff" || finalExtension == "flac" || finalExtension == "ogg";
-            const auto audioMime = contentType.startsWithIgnoreCase ("audio/")
-                || contentType.equalsIgnoreCase ("application/octet-stream")
-                || contentType.equalsIgnoreCase ("binary/octet-stream");
-
-            if (! supportedExtension || (! contentType.isEmpty() && ! audioMime))
-            {
-                error = "The URL does not point to a supported direct audio file (WAV, AIFF, FLAC or OGG).";
-            }
-            else
-            {
-                std::unique_ptr<juce::FileOutputStream> output (temporaryFile.createOutputStream());
+            // Do not trust the URL suffix or server MIME type: many legitimate
+            // direct-audio hosts use opaque URLs or generic content types.
+            // Download first, then identify the actual container from its signature.
+            std::unique_ptr<juce::FileOutputStream> output (temporaryFile.createOutputStream());
                 if (output == nullptr)
                 {
                     error = "The audio could not be written to the download folder.";
@@ -497,7 +481,7 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
                         }
                     }
 
-                    if (writeOk && totalBytes < 44)
+                    if (writeOk && totalBytes < 12)
                     {
                         error = "The server returned an empty or incomplete audio file.";
                         writeOk = false;
@@ -508,11 +492,42 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
 
                     output.reset();
 
-                    if (writeOk && (! temporaryFile.existsAsFile() || temporaryFile.getSize() < 44))
+                    if (writeOk && (! temporaryFile.existsAsFile() || temporaryFile.getSize() < 12))
                     {
                         error = "The downloaded audio could not be flushed to disk.";
                         writeOk = false;
                     }
+
+                    // Identify WAV, AIFF/AIFC, FLAC or OGG by file signature.
+                    // This accepts direct-file URLs without an extension while
+                    // still rejecting HTML pages and unrelated downloads.
+                    if (writeOk)
+                    {
+                        juce::FileInputStream signatureInput (temporaryFile);
+                        char header[12] {};
+                        const auto bytesForSignature = signatureInput.read (header, 12);
+                        const auto hasSignature = [header, bytesForSignature] (const char* id, int offset, int length)
+                        {
+                            return bytesForSignature >= offset + length
+                                && std::memcmp (header + offset, id, static_cast<size_t> (length)) == 0;
+                        };
+
+                        if (hasSignature ("RIFF", 0, 4) && hasSignature ("WAVE", 8, 4))
+                            finalExtension = "wav";
+                        else if (hasSignature ("FORM", 0, 4)
+                                 && (hasSignature ("AIFF", 8, 4) || hasSignature ("AIFC", 8, 4)))
+                            finalExtension = "aiff";
+                        else if (hasSignature ("fLaC", 0, 4))
+                            finalExtension = "flac";
+                        else if (hasSignature ("OggS", 0, 4))
+                            finalExtension = "ogg";
+                        else
+                        {
+                            error = "The URL did not return a supported audio file. Use a direct WAV, AIFF, FLAC or OGG file URL.";
+                            writeOk = false;
+                        }
+                    }
+
                     input.reset();
 
                     if (writeOk)
