@@ -107,11 +107,26 @@ try {
     }
     $audioDiagnosticPath = "$statusFile.audio.log"
     $audioDiagnostics = if (Test-Path $audioDiagnosticPath) {
-        (Get-Content $audioDiagnosticPath -Raw).Trim()
+        (Get-Content $audioDiagnosticPath -Raw -Encoding Unicode).Trim()
     } else {
         "<no WASAPI diagnostics>"
     }
     if ($hostProcess.ExitCode -ne 0) {
+        # GitHub-hosted Windows runners can have working Audio Services but no
+        # active render endpoint. Process Loopback then produces no usable audio;
+        # do not misreport that infrastructure limitation as a capture regression.
+        # Keep the WebView2 playback lifecycle mandatory and report audio as SKIPPED.
+        $noRenderEndpoint = $audioDiagnostics -match "ACTIVE_RENDER_COUNT=0" -and
+            $audioDiagnostics -match "DEFAULT_RENDER HRESULT=0x80070490"
+        $webPlaybackWorked = $diagnostics -match "MEDIA_PLAYING_0" -and
+            $diagnostics -match "PLAY_PROMISE_RESOLVED_0" -and
+            $diagnostics -match "CRAY_MEDIA_ENDED"
+        if ($status -eq "NO_AUDIO" -and $noRenderEndpoint -and $webPlaybackWorked) {
+            Write-Host "SKIP: WebView2 playback lifecycle passed, but this runner has no active Windows render endpoint; physical-audio Process Loopback validation is not available here."
+            Write-Host "WASAPI diagnostics: $audioDiagnostics"
+            $success = $true
+            return
+        }
         throw "Hidden capture host failed. Exit=$($hostProcess.ExitCode), status=$status; WebView2 diagnostics: $diagnostics; WASAPI diagnostics: $audioDiagnostics"
     }
     if ($status -ne "COMPLETE") {
