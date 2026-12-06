@@ -15,10 +15,11 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     for (auto* slider : { &startSlider, &endSlider })
     {
         addAndMakeVisible (*slider);
-        slider->setRange (0.0, 1.0, 0.0001);
         slider->setSliderStyle (juce::Slider::LinearHorizontal);
         slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 24);
     }
+    startSlider.setRange (0.0, 0.9999, 0.0001);
+    endSlider.setRange (0.0001, 1.0, 0.0001);
     startSlider.setValue (0.0);
     endSlider.setValue (1.0);
 
