@@ -528,7 +528,7 @@ void SampleGrabberAudioProcessorEditor::finishWebCapture()
             reason = "Windows process-loopback capture could not start or failed while writing the WAV.";
         else if (status == "NO_AUDIO")
             reason = "The page loaded, but no non-silent audio was detected. The player may require interaction or may not expose capturable audio.";
-        else if (captureStopRequested)
+        else if (status == "STOPPED" || captureStopRequested)
             reason = "Capture was stopped before valid audio was detected.";
         fileLabel.setText ("CAPTURE FAILED", juce::dontSendNotification);
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
