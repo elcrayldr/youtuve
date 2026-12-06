@@ -98,7 +98,7 @@ bool SampleGrabberAudioProcessor::exportSelection (const juce::File& destination
         static_cast<int> (std::ceil (juce::jlimit (0.0, 1.0, end01) * total)));
 
     juce::WavAudioFormat wav;
-    std::unique_ptr<juce::FileOutputStream> stream (destination.createOutputStream());
+    std::unique_ptr<juce::OutputStream> stream (destination.createOutputStream());
     if (stream == nullptr)
         return false;
 
@@ -107,7 +107,7 @@ bool SampleGrabberAudioProcessor::exportSelection (const juce::File& destination
                      .withNumChannels (sourceBuffer.getNumChannels())
                      .withBitsPerSample (24);
 
-    auto writer = wav.createWriterFor (stream.release(), options);
+    auto writer = wav.createWriterFor (stream, options);
     if (writer == nullptr)
         return false;
 
