@@ -54,6 +54,13 @@ jobs:
               throw "Missing helper in VST3 module directory: $file"
             }
           }
+          $installedModule = "C:/Program Files/Common Files/VST3/CRAY LDR Sample Grabber.vst3/Contents/x86_64-win"
+          foreach ($name in $required) {
+            $file = Join-Path $installedModule $name
+            if (-not (Test-Path $file)) {
+              throw "Missing helper in installed VST3 module directory: $file"
+            }
+          }
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
