@@ -237,12 +237,6 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                     wave, juce::Justification::centred);
     }
 
-    g.setColour (chalk.withAlpha (0.76f));
-    g.setFont (juce::FontOptions (10.5f).withName ("Segoe Print"));
-    g.drawText ("DRAG IN / OUT MARKERS TO SELECT",
-                wave.getX(), wave.getBottom() + 7, wave.getWidth(), 18,
-                juce::Justification::centred);
-
     g.setColour (chalk.withAlpha (0.55f));
     g.setFont (juce::FontOptions (10.0f).withName ("Segoe Print"));
     g.drawText ("IN / OUT  •  PREVIEW  •  WAV EXPORT",
