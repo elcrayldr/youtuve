@@ -1,9 +1,19 @@
 param(
     [Parameter(Mandatory = $false)]
-    [string]$CaptureExe = (Join-Path $PSScriptRoot "build\Release\CrayProcessCapture.exe")
+    [string]$CaptureExe = ""
 )
 
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($CaptureExe)) {
+    $candidates = @(
+        (Join-Path $PSScriptRoot "..\build-native\Release\CrayProcessCapture.exe"),
+        (Join-Path $PSScriptRoot "..\build\Release\CrayProcessCapture.exe")
+    )
+    $CaptureExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $CaptureExe -or -not (Test-Path $CaptureExe)) {
+    throw "Pass -CaptureExe with the built CrayProcessCapture.exe path."
+}
 $CaptureExe = (Resolve-Path $CaptureExe).Path
 $work = Join-Path $env:TEMP ("CrayProcessCaptureSmoke_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work | Out-Null
