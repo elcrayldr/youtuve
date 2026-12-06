@@ -46,7 +46,8 @@ async function save() {
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m.target === "offscreen") return false;
   (async () => {
-    if (m.type === "START") await start(m.tabId);
+    if (m.type === "CAPTURE_ENDED") await setState("finished");
+    else if (m.type === "START") await start(m.tabId);
     else if (m.type === "STOP") await stop();
     else if (m.type === "SAVE") await save();
     else if (m.type === "DISCARD") {
