@@ -115,7 +115,7 @@ bool SampleGrabberAudioProcessor::exportSelection (const juce::File& destination
                      .withNumChannels (sourceBuffer.getNumChannels())
                      .withBitsPerSample (24);
 
-    auto writer = wav.createWriterFor (std::move (stream), options);
+    auto writer = wav.createWriterFor (stream, options);
     if (writer == nullptr)
         return false;
 
