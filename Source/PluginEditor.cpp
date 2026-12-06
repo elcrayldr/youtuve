@@ -36,7 +36,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
     addAndMakeVisible (fileLabel);
     addAndMakeVisible (urlInput);
-    urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DIRECTO DE AUDIO", juce::Colour::fromRGB (190, 196, 177));
+    urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DE AUDIO O PÁGINA", juce::Colour::fromRGB (190, 196, 177));
     urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (24, 47, 34));
     urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
     urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (230, 226, 204));
