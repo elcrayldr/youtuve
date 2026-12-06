@@ -7,16 +7,16 @@
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setSize (820, 760);
+    setSize (820, 640);
     setResizable (true, true);
-    setResizeLimits (620, 760, 1600, 1500);
+    setResizeLimits (700, 600, 1400, 1000);
 
     for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
 
     addAndMakeVisible (fileLabel);
     addAndMakeVisible (urlInput);
-    urlInput.setTextToShowWhenEmpty ("PASTE DIRECT AUDIO FILE URL  /  WAV · AIFF · FLAC · OGG", juce::Colour::fromRGB (190, 196, 177));
+    urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DIRECTO DE AUDIO", juce::Colour::fromRGB (190, 196, 177));
     urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (24, 47, 34));
     urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
     urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (230, 226, 204));
@@ -118,7 +118,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    return { 36, 220, getWidth() - 72, 205 };
+    return { 36, 195, getWidth() - 72, 220 };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
@@ -239,44 +239,50 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (chalk.withAlpha (0.76f));
     g.setFont (juce::FontOptions (10.5f).withName ("Segoe Print"));
-    g.drawText ("DRAG THE CHALK MARKERS TO SET THE REGION",
+    g.drawText ("DRAG IN / OUT MARKERS TO SELECT",
                 wave.getX(), wave.getBottom() + 7, wave.getWidth(), 18,
                 juce::Justification::centred);
 
     g.setColour (chalk.withAlpha (0.55f));
     g.setFont (juce::FontOptions (10.0f).withName ("Segoe Print"));
-    g.drawText ("LOCAL AUDIO  •  WAV EXPORT  •  SAMPLE-ACCURATE REGION",
+    g.drawText ("IN / OUT  •  PREVIEW  •  WAV EXPORT",
                 35, getHeight() - 38, getWidth() - 70, 18, juce::Justification::centred);
 }
 void SampleGrabberAudioProcessorEditor::resized()
 {
     const auto width = getWidth();
-    loadButton.setButtonText ("OPEN AUDIO");
-    fetchUrlButton.setButtonText ("IMPORT URL");
+    const auto contentWidth = width - 72;
+
+    loadButton.setButtonText ("OPEN FILE");
+    fetchUrlButton.setButtonText ("DESCARGAR");
+    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
+    stopButton.setButtonText ("STOP");
     exportButton.setButtonText ("DRAG TO DAW");
-    loadButton.setBounds (36, 112, 150, 34);
-    fileLabel.setBounds (200, 112, width - 236, 34);
 
-    urlInput.setBounds (36, 158, width - 224, 36);
-    fetchUrlButton.setBounds (width - 176, 158, 140, 36);
+    loadButton.setBounds (36, 105, 118, 30);
+    fileLabel.setBounds (166, 105, contentWidth - 130, 30);
 
-    startLabel.setBounds (36, 462, 76, 25);
-    startSlider.setBounds (112, 457, width - 148, 32);
-    endLabel.setBounds (36, 503, 76, 25);
-    endSlider.setBounds (112, 498, width - 148, 32);
-    selectionInfo.setBounds (36, 535, width - 72, 25);
+    urlInput.setBounds (36, 145, width - 214, 38);
+    fetchUrlButton.setBounds (width - 166, 145, 130, 38);
 
-    auto row = juce::Rectangle<int> (36, 578, width - 72, 34);
-    snapButton.setBounds (row.removeFromLeft (180));
-    monoButton.setBounds (row.removeFromLeft (145));
-    bitDepthBox.setBounds (row.removeFromLeft (145).reduced (2, 1));
+    // IN / OUT are dragged directly on the waveform; legacy sliders are hidden.
+    startLabel.setVisible (false);
+    endLabel.setVisible (false);
+    startSlider.setVisible (false);
+    endSlider.setVisible (false);
+    selectionInfo.setBounds (36, 425, contentWidth, 28);
 
-    auto buttons = juce::Rectangle<int> (36, 636, width - 72, 54);
-    previewButton.setBounds (buttons.removeFromLeft (142));
-    buttons.removeFromLeft (12);
-    stopButton.setBounds (buttons.removeFromLeft (90));
-    buttons.removeFromLeft (12);
-    exportButton.setBounds (buttons.removeFromLeft (width - 328));
+    auto options = juce::Rectangle<int> (36, 466, contentWidth, 32);
+    snapButton.setBounds (options.removeFromLeft (145));
+    monoButton.setBounds (options.removeFromLeft (92));
+    bitDepthBox.setBounds (options.removeFromLeft (132).reduced (2, 1));
+
+    auto actions = juce::Rectangle<int> (36, 520, contentWidth, 48);
+    previewButton.setBounds (actions.removeFromLeft (112));
+    actions.removeFromLeft (10);
+    stopButton.setBounds (actions.removeFromLeft (82));
+    actions.removeFromLeft (12);
+    exportButton.setBounds (actions);
 }
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
@@ -341,7 +347,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     else
         fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
 
-    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW");
+    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio());
     stopButton.setEnabled (audioProcessor.isPreviewing());
     exportButton.setEnabled (audioProcessor.hasSourceAudio());
