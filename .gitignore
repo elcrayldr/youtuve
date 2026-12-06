@@ -1,0 +1,13 @@
+/build/
+/cmake-build-*/
+/.vs/
+/.vscode/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+.DS_Store
+Thumbs.db
+*.wav
+*.mp3
+*.flac
