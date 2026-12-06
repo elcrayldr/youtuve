@@ -12,23 +12,33 @@ permissions:
   contents: read
 
 jobs:
-  build-windows:
+  build-native-capture:
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Configure x64 Release
-        run: cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build native process capture and VST3
-        run: cmake --build build --config Release --target CrayProcessCapture CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel 2
-
-      - name: Upload build outputs
+      - name: Configure native capture
+        run: cmake -S NativeCapture -B build-native -A x64 -DCMAKE_BUILD_TYPE=Release
+      - name: Build native capture
+        run: cmake --build build-native --config Release --parallel 2
+      - name: Upload native capture
         uses: actions/upload-artifact@v4
         with:
-          name: cray-ldr-sample-grabber-windows-x64
+          name: cray-process-capture-windows-x64
+          path: build-native/Release/CrayProcessCapture.exe
+
+  build-vst3:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure VST3
+        run: cmake -S . -B build-vst -A x64 -DCMAKE_BUILD_TYPE=Release
+      - name: Build VST3
+        run: cmake --build build-vst --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel 2
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: cray-ldr-sample-grabber-vst3-windows-x64
           if-no-files-found: warn
-          path: |
-            build/**/CrayProcessCapture.exe
-            build/**/*.vst3/**
+          path: build-vst/**/*.vst3/**
