@@ -21,7 +21,7 @@ Run on a real Windows 10 build 20348+ or Windows 11 machine with WebView2 Evergr
 2. Load the plugin in FL Studio and Cubase without changing the audio interface, Windows output device, or ASIO driver.
 3. Paste a permitted public page URL and press DESCARGAR.
 4. Verify no visible browser window appears, capture is armed before page playback is requested, the status light remains off until audio samples arrive, and then turns green. Verify the WebView2 profile folder is writable and its cookies/site state persist between captures.
-5. Press STOP CAPTURE. Verify the final WAV loads into the waveform and IN/OUT, preview, export and drag-to-DAW remain functional.
+5. Verify a finite HTML audio/video item finalizes capture automatically on `ended`; also press STOP CAPTURE to test manual finalization. Verify the final WAV loads into the waveform and IN/OUT, preview, export and drag-to-DAW remain functional.
 6. Test a page requiring interaction/login and a page with no playable media; the plugin must report failure rather than present a silent file as success.
 
 Record OS build, WebView2 Runtime version, DAW, source page, process tree behavior, file duration, RMS/peak and result. A successful CI compile does not satisfy this test plan.
