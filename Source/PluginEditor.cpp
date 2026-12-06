@@ -326,7 +326,7 @@ void SampleGrabberAudioProcessorEditor::exportAndDrag()
             }
 
             safeThis->lastExportedFile = destination;
-            juce::Component::performExternalDragDropOfFiles (
+            juce::DragAndDropContainer::performExternalDragDropOfFiles (
                 juce::StringArray { destination.getFullPathName() }, true, safeThis.getComponent());
         });
 }
