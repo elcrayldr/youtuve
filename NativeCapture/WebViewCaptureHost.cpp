@@ -1,4 +1,5 @@
 #include <Windows.h>
+#include <TlHelp32.h>
 #include <wrl.h>
 #include <WebView2.h>
 #include <WebView2EnvironmentOptions.h>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <string>
 
 using Microsoft::WRL::Callback;
@@ -253,6 +255,23 @@ struct Host
             return;
         }
 
+        // WebView2 may share a user-data folder with other browser processes.
+        // Record actual Windows parent PIDs so the process-tree capture target
+        // can be verified instead of assuming every listed process is a child.
+        std::map<DWORD, DWORD> parentByPid;
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot != INVALID_HANDLE_VALUE)
+        {
+            PROCESSENTRY32W entry{};
+            entry.dwSize = sizeof(entry);
+            if (Process32FirstW(snapshot, &entry))
+            {
+                do { parentByPid[entry.th32ProcessID] = entry.th32ParentProcessID; }
+                while (Process32NextW(snapshot, &entry));
+            }
+            CloseHandle(snapshot);
+        }
+
         appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_COUNT=" + std::to_string(count));
         for (UINT index = 0; index < count; ++index)
         {
@@ -265,9 +284,12 @@ struct Host
             if (FAILED(info->get_ProcessId(&pid)) || FAILED(info->get_Kind(&kind)))
                 continue;
 
+            const DWORD processId = pid > 0 ? static_cast<DWORD>(pid) : 0;
+            const auto parent = parentByPid.find(processId);
+            const DWORD parentPid = parent != parentByPid.end() ? parent->second : 0;
             appendDiagnostic(diagnosticPath, "WEBVIEW_PROCESS_PID=" +
-                std::to_string(pid) + "_KIND=" +
-                std::to_string(static_cast<unsigned int>(kind)));
+                std::to_string(pid) + "_PARENT=" + std::to_string(parentPid) +
+                "_KIND=" + std::to_string(static_cast<unsigned int>(kind)));
         }
     }
 
