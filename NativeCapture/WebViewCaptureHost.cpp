@@ -14,6 +14,17 @@ using Microsoft::WRL::ComPtr;
 
 namespace
 {
+void writeHostStatus(const std::wstring& path, const char* status)
+{
+    if (path.empty()) return;
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"wb") == 0 && file != nullptr)
+    {
+        std::fputs(status, file);
+        std::fclose(file);
+    }
+}
+
 struct Host
 {
     std::wstring url;
@@ -73,6 +84,7 @@ struct Host
                     if (FAILED(hr) || environment == nullptr)
                     {
                         result = FAILED(hr) ? hr : E_POINTER;
+                        writeHostStatus(statusPath, "WEBVIEW2_INIT_FAILED");
                         PostQuitMessage(1);
                         return S_OK;
                     }
@@ -85,6 +97,7 @@ struct Host
                                 if (FAILED(controllerHr) || created == nullptr)
                                 {
                                     result = FAILED(controllerHr) ? controllerHr : E_POINTER;
+                                    writeHostStatus(statusPath, "WEBVIEW2_INIT_FAILED");
                                     PostQuitMessage(1);
                                     return S_OK;
                                 }
@@ -131,6 +144,7 @@ struct Host
                                             if (args == nullptr || FAILED(args->get_IsSuccess(&success)) || !success)
                                             {
                                                 result = E_FAIL;
+                                                writeHostStatus(statusPath, "NAVIGATION_FAILED");
                                                 PostQuitMessage(1);
                                                 return S_OK;
                                             }
@@ -163,7 +177,10 @@ struct Host
         std::filesystem::path captureExe(module);
         captureExe.replace_filename(L"CrayProcessCapture.exe");
         if (!std::filesystem::exists(captureExe))
+        {
+            writeHostStatus(statusPath, "HELPER_MISSING");
             return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+        }
 
         std::wstring command = L"\"" + captureExe.wstring() + L"\" --capture " +
             std::to_wstring(GetCurrentProcessId()) + L" \"" + output + L"\" " +
@@ -175,7 +192,10 @@ struct Host
         if (!CreateProcessW(captureExe.c_str(), command.data(), nullptr, nullptr, FALSE,
                             CREATE_NO_WINDOW, nullptr, captureExe.parent_path().c_str(),
                             &startup, &process))
+        {
+            writeHostStatus(statusPath, "CAPTURE_START_FAILED");
             return HRESULT_FROM_WIN32(GetLastError());
+        }
 
         CloseHandle(process.hThread);
         captureProcess = process.hProcess;
@@ -332,6 +352,7 @@ int wmain(int argc, wchar_t** argv)
     {
         std::wcerr << L"WebView2 initialization failed: 0x" << std::hex
                    << static_cast<unsigned long>(hr) << L"\n";
+        writeHostStatus(host.statusPath, "WEBVIEW2_INIT_FAILED");
         host.shutdown();
         return 1;
     }
