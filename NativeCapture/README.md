@@ -32,6 +32,6 @@ The WebView2 SDK is fetched for compilation; it is not the browser runtime. The 
 
 ## Validation boundary
 
-Windows CI has compiled the native helpers and VST3, but CI compilation is not an end-to-end audio test. The complete URL → hidden page playback → process-tree capture → non-silent WAV → VST waveform path still requires validation on a real Windows machine.
+Windows CI compiles the native helpers and VST3 and now runs `EndToEndSmokeTest.ps1`, which serves a generated tone page locally, captures it through hidden WebView2 + process-loopback, and checks for a finalized non-silent WAV. A passing run validates this synthetic local-page path, not arbitrary streaming providers. The complete URL → hidden page playback → process-tree capture → non-silent WAV → VST waveform path still requires validation on a real Windows machine.
 
 A successful navigation does not guarantee playback. A page may require a user gesture, login, cookies, or provider-specific interaction. The helper makes a best-effort HTML media play request; it does not bypass DRM, paywalls, authentication, or provider restrictions. WebView2 child-process audio routing and process-loopback isolation must be verified with a target process and an unrelated simultaneous audio source.
