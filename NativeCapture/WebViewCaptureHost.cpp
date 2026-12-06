@@ -161,7 +161,18 @@ struct Host
             const DWORD handleCount = captureProcess != nullptr ? 1u : 0u;
             const HANDLE* handles = captureProcess != nullptr ? &captureProcess : nullptr;
             const DWORD wait = MsgWaitForMultipleObjectsEx(
-                handleCount, handles, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                handleCount, handles, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+            if (wait == WAIT_TIMEOUT)
+            {
+                if (captureProcess == nullptr && !stopPath.empty()
+                    && GetFileAttributesW(stopPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+                {
+                    result = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                    break;
+                }
+                continue;
+            }
 
             if (captureProcess != nullptr && wait == WAIT_OBJECT_0)
             {
