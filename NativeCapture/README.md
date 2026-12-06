@@ -1,32 +1,37 @@
-# CRAY LDR native process capture — prototype
+# CRAY LDR native process capture — integrated prototype
 
-## Executables
+## Components
 
-- `CrayProcessCapture.exe`: captures a target PID and its descendants using Windows WASAPI Process Loopback and writes 48 kHz stereo PCM WAV.
-- `CrayWebCaptureHost.exe`: creates an invisible WebView2 controller, navigates to an HTTP(S) URL, then launches the process capture helper against its own PID after successful navigation.
-
-Both executables must be in the same directory. The Microsoft Edge WebView2 Evergreen Runtime must be installed.
+- `CrayWebCaptureHost.exe`: starts an invisible WebView2 controller, navigates to an HTTP(S) page, makes a best-effort request to play HTML audio/video elements, and starts process-tree capture.
+- `CrayProcessCapture.exe`: captures the host PID and descendants with Windows WASAPI Process Loopback and writes 48 kHz stereo PCM16 WAV.
+- The VST3 launches the host for page URLs, requests stop through a stop-flag file, polls a status file, and loads the finalized WAV into the existing waveform.
+- Direct WAV, AIFF, FLAC and OGG file URLs continue to use the direct downloader.
+- CMake copies both helper executables beside the VST3 module and into JUCE's copied VST3 bundle.
 
 ## Developer invocation
 
 ```powershell
-.\CrayWebCaptureHost.exe "https://example.com/audio-page" "$env:TEMP\sample-grabber-test.wav" 20
+.\CrayWebCaptureHost.exe "https://example.com/audio-page" "$env:TEMP\sample-grabber-test.wav" 20 "$env:TEMP\sample-grabber.stop" "$env:TEMP\sample-grabber.status"
 ```
 
-Duration is currently fixed at process launch (1–3600 seconds). This is a developer harness, not yet the final VST workflow.
+Direct capture helper:
+
+```powershell
+.\CrayProcessCapture.exe --capture <PID> <output.wav> <seconds> <stop.flag> <status.txt>
+```
+
+Create the stop flag file to request graceful capture finalization. Status values are `CAPTURING`, `AUDIO_DETECTED`, `COMPLETE`, `NO_AUDIO` and `ERROR`. The GUI indicator turns green only after non-silent PCM samples are observed.
 
 ## Requirements
 
-- Windows 10 build 20348 or later.
-- Visual Studio 2022 / MSVC and a recent Windows SDK.
-- Microsoft Edge WebView2 Evergreen Runtime on the test machine.
+- Windows 10 build 20348 or later (conservative project baseline) or Windows 11.
+- Microsoft Edge WebView2 Evergreen Runtime installed.
+- Visual Studio 2022 / MSVC and a recent Windows SDK to build.
 
-## Not yet implemented or validated
+The WebView2 SDK is fetched for compilation; it is not the browser runtime. The current branch does not install the Evergreen Runtime automatically.
 
-- The VST does not yet launch this host or receive its output file.
-- There is no VST-to-helper named-pipe control channel.
-- Navigation completion does not prove that media playback has started or that non-silent audio samples are arriving.
-- Autoplay, authentication, cookies, site-specific player behavior, and protected/DRM media can prevent capture. This implementation does not bypass DRM.
-- Process-tree isolation and silent-window playback still require validation on a real Windows machine with two independent audio sources.
+## Validation boundary
 
-The WebView2 SDK is fetched only for compilation; it is not the browser runtime. Do not mark the product feature complete until the full URL → playback → non-silent WAV → VST waveform path has been tested.
+Windows CI has compiled the native helpers and VST3, but CI compilation is not an end-to-end audio test. The complete URL → hidden page playback → process-tree capture → non-silent WAV → VST waveform path still requires validation on a real Windows machine.
+
+A successful navigation does not guarantee playback. A page may require a user gesture, login, cookies, or provider-specific interaction. The helper makes a best-effort HTML media play request; it does not bypass DRM, paywalls, authentication, or provider restrictions. WebView2 child-process audio routing and process-loopback isolation must be verified with a target process and an unrelated simultaneous audio source.
