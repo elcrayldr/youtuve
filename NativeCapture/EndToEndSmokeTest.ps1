@@ -99,11 +99,17 @@ try {
 
     $hostProcess.Refresh()
     $status = if (Test-Path $statusFile) { (Get-Content $statusFile -Raw).Trim() } else { "<missing>" }
+    $diagnosticPath = "$statusFile.webview.log"
+    $diagnostics = if (Test-Path $diagnosticPath) {
+        (Get-Content $diagnosticPath -Raw).Trim()
+    } else {
+        "<no WebView2 diagnostics>"
+    }
     if ($hostProcess.ExitCode -ne 0) {
-        throw "Hidden capture host failed. Exit=$($hostProcess.ExitCode), status=$status"
+        throw "Hidden capture host failed. Exit=$($hostProcess.ExitCode), status=$status; WebView2 diagnostics: $diagnostics"
     }
     if ($status -ne "COMPLETE") {
-        throw "Expected COMPLETE status after HTML media ended; got '$status'."
+        throw "Expected COMPLETE status after HTML media ended; got '$status'. WebView2 diagnostics: $diagnostics"
     }
     if (-not (Test-Path $output) -or (Get-Item $output).Length -le 44) {
         throw "Capture WAV is missing or contains only a header."
