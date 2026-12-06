@@ -30,6 +30,17 @@ constexpr WORD kBitsPerSample = 16;
 constexpr DWORD kBytesPerSecond = kSampleRate * kChannels * (kBitsPerSample / 8);
 constexpr WORD kBlockAlign = kChannels * (kBitsPerSample / 8);
 
+void writeStatus(const std::wstring& path, const wchar_t* status)
+{
+    if (path.empty()) return;
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"wb") == 0 && file != nullptr)
+    {
+        std::fwprintf(file, L"%ls", status);
+        std::fclose(file);
+    }
+}
+
 void writeU32(FILE* file, std::uint32_t value)
 {
     const unsigned char bytes[4] = {
@@ -107,7 +118,7 @@ class ProcessLoopbackCapture
 {
 public:
     HRESULT run(DWORD targetPid, const std::wstring& outputPath, DWORD durationSeconds,
-                const std::wstring& stopPath)
+                const std::wstring& stopPath, const std::wstring& statusPath)
     {
         const HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         if (FAILED(comHr) && comHr != RPC_E_CHANGED_MODE)
@@ -232,6 +243,7 @@ public:
             std::uint64_t totalBytes = 0;
             bool captureFailed = false;
             bool nonSilentAudioDetected = false;
+            writeStatus(statusPath, L"CAPTURING");
 
             while (GetTickCount64() < deadline)
             {
@@ -313,6 +325,7 @@ public:
                                 if (std::abs(static_cast<int>(samples[sample])) >= 2)
                                 {
                                     nonSilentAudioDetected = true;
+                                    writeStatus(statusPath, L"AUDIO_DETECTED");
                                     break;
                                 }
                             }
@@ -349,6 +362,8 @@ public:
                 output = nullptr;
             }
 
+            writeStatus(statusPath, SUCCEEDED(hr) ? L"COMPLETE" :
+                (hr == HRESULT_FROM_WIN32(ERROR_NO_DATA) ? L"NO_AUDIO" : L"ERROR"));
             if (SUCCEEDED(hr))
                 std::cout << "CAPTURE_COMPLETE bytes=" << totalBytes << "\n";
         }
@@ -365,9 +380,9 @@ public:
 
 int wmain(int argc, wchar_t* argv[])
 {
-    if (argc != 6 || std::wcscmp(argv[1], L"--capture") != 0)
+    if (argc != 7 || std::wcscmp(argv[1], L"--capture") != 0)
     {
-        std::wcerr << L"Usage: CrayProcessCapture.exe --capture <PID> <output.wav> <seconds> <stop.flag>\n";
+        std::wcerr << L"Usage: CrayProcessCapture.exe --capture <PID> <output.wav> <seconds> <stop.flag> <status.txt>\n";
         return 2;
     }
 
@@ -385,7 +400,7 @@ int wmain(int argc, wchar_t* argv[])
 
     ProcessLoopbackCapture capture;
     const HRESULT hr = capture.run(static_cast<DWORD>(pidValue), argv[3],
-                                   static_cast<DWORD>(durationValue), argv[5]);
+                                   static_cast<DWORD>(durationValue), argv[5], argv[6]);
     if (FAILED(hr))
     {
         std::wcerr << L"Process loopback capture failed: 0x"
