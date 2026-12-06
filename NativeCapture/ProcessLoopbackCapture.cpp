@@ -23,6 +23,7 @@ using Microsoft::WRL::Make;
 using Microsoft::WRL::RuntimeClass;
 using Microsoft::WRL::RuntimeClassFlags;
 using Microsoft::WRL::ClassicCom;
+using Microsoft::WRL::FtmBase;
 
 namespace
 {
@@ -72,7 +73,7 @@ bool writeWaveHeader(FILE* file, std::uint32_t dataBytes)
 }
 
 class ActivationHandler final :
-    public RuntimeClass<RuntimeClassFlags<ClassicCom>, IActivateAudioInterfaceCompletionHandler>
+    public RuntimeClass<RuntimeClassFlags<ClassicCom>, FtmBase, IActivateAudioInterfaceCompletionHandler>
 {
 public:
     explicit ActivationHandler(HANDLE completed) : completed_(completed) {}
@@ -344,8 +345,8 @@ int wmain(int argc, wchar_t* argv[])
     wchar_t* durationEnd = nullptr;
     const auto pidValue = std::wcstoul(argv[2], &pidEnd, 10);
     const auto durationValue = std::wcstoul(argv[4], &durationEnd, 10);
-    if (pidEnd == argv[2] || *pidEnd != L'\\0' || pidValue == 0 ||
-        durationEnd == argv[4] || *durationEnd != L'\\0' ||
+    if (pidEnd == argv[2] || *pidEnd != L'\0' || pidValue == 0 ||
+        durationEnd == argv[4] || *durationEnd != L'\0' ||
         durationValue == 0 || durationValue > 3600)
     {
         std::wcerr << L"Invalid PID or duration. Duration must be 1..3600 seconds.\n";
