@@ -420,6 +420,12 @@ int wmain(int argc, wchar_t* argv[])
                                    static_cast<DWORD>(durationValue), argv[5], argv[6]);
     if (FAILED(hr))
     {
+        if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
+            writeStatus(argv[6], L"STOPPED");
+        else if (hr == HRESULT_FROM_WIN32(ERROR_NO_DATA))
+            writeStatus(argv[6], L"NO_AUDIO");
+        else
+            writeStatus(argv[6], L"ERROR");
         std::wcerr << L"Process loopback capture failed: 0x"
                    << std::hex << static_cast<unsigned long>(hr) << L"\n";
         return 1;
