@@ -91,9 +91,20 @@ struct Host
                                             if (!navigationHandled)
                                             {
                                                 navigationHandled = true;
-                                                result = launchCapture();
-                                                if (FAILED(result))
-                                                    PostQuitMessage(1);
+                                                // Best-effort playback request for media elements exposed in the page DOM.
+                                                // Sites may still require a user gesture, login, or a supported player state.
+                                                return webview->ExecuteScript(
+                                                    L"(()=>{const m=[...document.querySelectorAll('audio,video')];"
+                                                    L"m.forEach(x=>{x.muted=false;x.volume=1;const p=x.play();"
+                                                    L"if(p&&p.catch)p.catch(()=>{});});return m.length;})()",
+                                                    Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+                                                        [this](HRESULT, LPCWSTR) -> HRESULT
+                                                        {
+                                                            result = launchCapture();
+                                                            if (FAILED(result))
+                                                                PostQuitMessage(1);
+                                                            return S_OK;
+                                                        }).Get());
                                             }
                                             return S_OK;
                                         }).Get(), nullptr);
