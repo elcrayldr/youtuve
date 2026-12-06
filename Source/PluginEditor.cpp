@@ -3,7 +3,9 @@
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setSize (760, 520);
+    setSize (820, 560);
+    setResizable (true, true);
+    setResizeLimits (620, 460, 1600, 1100);
 
     for (auto* button : { &loadButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
@@ -11,35 +13,52 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     addAndMakeVisible (fileLabel);
     fileLabel.setText ("No audio loaded", juce::dontSendNotification);
     fileLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    fileLabel.setJustificationType (juce::Justification::centredLeft);
 
     for (auto* slider : { &startSlider, &endSlider })
     {
         addAndMakeVisible (*slider);
         slider->setSliderStyle (juce::Slider::LinearHorizontal);
-        slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 24);
+        slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 78, 24);
+        slider->setNumDecimalPlacesToDisplay (4);
     }
-    startSlider.setRange (0.0, 0.9999, 0.0001);
-    endSlider.setRange (0.0001, 1.0, 0.0001);
+
+    startSlider.setRange (0.0, 0.99999, 0.00001);
+    endSlider.setRange (0.00001, 1.0, 0.00001);
     startSlider.setValue (0.0);
     endSlider.setValue (1.0);
 
-    addAndMakeVisible (startLabel);
-    addAndMakeVisible (endLabel);
+    for (auto* label : { &startLabel, &endLabel, &selectionInfo })
+    {
+        addAndMakeVisible (*label);
+        label->setColour (juce::Label::textColourId, juce::Colours::silver);
+    }
     startLabel.setText ("START", juce::dontSendNotification);
     endLabel.setText ("END", juce::dontSendNotification);
-    startLabel.setColour (juce::Label::textColourId, juce::Colours::silver);
-    endLabel.setColour (juce::Label::textColourId, juce::Colours::silver);
+    selectionInfo.setJustificationType (juce::Justification::centredRight);
+
+    addAndMakeVisible (snapButton);
+    addAndMakeVisible (monoButton);
+    snapButton.setToggleState (true, juce::dontSendNotification);
+
+    addAndMakeVisible (bitDepthBox);
+    bitDepthBox.addItem ("16-bit WAV", 16);
+    bitDepthBox.addItem ("24-bit WAV", 24);
+    bitDepthBox.addItem ("32-bit WAV", 32);
+    bitDepthBox.setSelectedId (24);
 
     startSlider.onValueChange = [this]
     {
         if (startSlider.getValue() >= endSlider.getValue())
-            endSlider.setValue (juce::jmin (1.0, startSlider.getValue() + 0.0001), juce::dontSendNotification);
+            endSlider.setValue (juce::jmin (1.0, startSlider.getValue() + 0.00001), juce::dontSendNotification);
+        updateSelectionReadout();
         repaint();
     };
     endSlider.onValueChange = [this]
     {
         if (endSlider.getValue() <= startSlider.getValue())
-            startSlider.setValue (juce::jmax (0.0, endSlider.getValue() - 0.0001), juce::dontSendNotification);
+            startSlider.setValue (juce::jmax (0.0, endSlider.getValue() - 0.00001), juce::dontSendNotification);
+        updateSelectionReadout();
         repaint();
     };
 
@@ -51,144 +70,259 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     stopButton.onClick = [this] { audioProcessor.stopPreview(); };
     exportButton.onClick = [this] { exportAndDrag(); };
 
-    startTimerHz (15);
+    updateSelectionReadout();
+    startTimerHz (12);
+}
+
+juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
+{
+    return { 24, 104, getWidth() - 48, 166 };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour::fromRGB (18, 20, 24));
-    const juce::Rectangle<int> waveformArea (34, 105, getWidth() - 68, 160);
-    g.setColour (juce::Colour::fromRGB (30, 34, 41));
-    g.fillRoundedRectangle (waveformArea.toFloat(), 8.0f);
+    g.fillAll (juce::Colour::fromRGB (15, 18, 22));
+
+    g.setColour (juce::Colour::fromRGB (25, 30, 36));
+    g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (8.0f), 12.0f);
 
     g.setColour (juce::Colours::white);
-    g.setFont (juce::FontOptions (24.0f, juce::Font::bold));
-    g.drawText ("CRAY LDR", 24, 18, 240, 32, juce::Justification::left);
+    g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
+    g.drawText ("CRAY LDR", 24, 18, 250, 32, juce::Justification::left);
+
     g.setColour (juce::Colour::fromRGB (0, 210, 180));
     g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawText ("SAMPLE GRABBER  /  V0.2", 26, 52, 300, 20, juce::Justification::left);
+    g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 26, 52, 460, 20,
+                juce::Justification::left);
+
+    const auto wave = getWaveformBounds();
+    g.setColour (juce::Colour::fromRGB (9, 12, 16));
+    g.fillRoundedRectangle (wave.toFloat(), 7.0f);
+
+    for (int division = 1; division < 8; ++division)
+    {
+        const auto x = wave.getX() + wave.getWidth() * division / 8;
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.drawVerticalLine (x, static_cast<float> (wave.getY()), static_cast<float> (wave.getBottom()));
+    }
 
     if (audioProcessor.hasSourceAudio())
     {
-        const auto startX = waveformArea.getX() + static_cast<int> (startSlider.getValue() * waveformArea.getWidth());
-        const auto endX = waveformArea.getX() + static_cast<int> (endSlider.getValue() * waveformArea.getWidth());
+        const auto startX = wave.getX() + juce::roundToInt (startSlider.getValue() * wave.getWidth());
+        const auto endX = wave.getX() + juce::roundToInt (endSlider.getValue() * wave.getWidth());
 
         g.setColour (juce::Colour (0x5530d8c0));
-        g.fillRect (juce::Rectangle<int> (startX, waveformArea.getY(), juce::jmax (0, endX - startX), waveformArea.getHeight()));
+        g.fillRect (juce::Rectangle<int> (startX, wave.getY(), juce::jmax (1, endX - startX), wave.getHeight()));
 
-        const auto peaks = audioProcessor.getWaveformPeaks (waveformArea.getWidth());
-        const auto mid = waveformArea.getCentreY();
-        g.setColour (juce::Colour::fromRGB (0, 210, 180));
+        const auto peaks = audioProcessor.getWaveformPeaks (wave.getWidth());
+        const auto mid = wave.getCentreY();
         for (int x = 0; x < peaks.size(); ++x)
         {
-            const auto height = juce::jmax (1.0f, peaks.getReference (x) * 65.0f);
-            g.drawVerticalLine (waveformArea.getX() + x,
-                                static_cast<float> (mid) - height,
+            const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (x));
+            const auto height = juce::jmax (1.0f, peak * static_cast<float> (wave.getHeight()) * 0.44f);
+            g.setColour (juce::Colour::fromRGB (0, 210, 180).withAlpha (0.9f));
+            g.drawVerticalLine (wave.getX() + x, static_cast<float> (mid) - height,
                                 static_cast<float> (mid) + height);
         }
 
-        g.setColour (juce::Colours::white.withAlpha (0.8f));
-        g.drawVerticalLine (startX, static_cast<float> (waveformArea.getY()), static_cast<float> (waveformArea.getBottom()));
-        g.drawVerticalLine (endX, static_cast<float> (waveformArea.getY()), static_cast<float> (waveformArea.getBottom()));
+        g.setColour (juce::Colours::white.withAlpha (0.95f));
+        g.drawLine (static_cast<float> (startX), static_cast<float> (wave.getY()),
+                    static_cast<float> (startX), static_cast<float> (wave.getBottom()), 2.0f);
+        g.drawLine (static_cast<float> (endX), static_cast<float> (wave.getY()),
+                    static_cast<float> (endX), static_cast<float> (wave.getBottom()), 2.0f);
+
+        g.setColour (juce::Colour::fromRGB (0, 210, 180));
+        g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (startX - 4),
+            static_cast<float> (wave.getY() + 5), 8.0f, 16.0f), 3.0f);
+        g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (endX - 4),
+            static_cast<float> (wave.getY() + 5), 8.0f, 16.0f), 3.0f);
     }
     else
     {
         g.setColour (juce::Colours::grey);
-        g.setFont (juce::FontOptions (15.0f));
-        g.drawText ("Load a local audio file to preview and select a region",
-                    waveformArea, juce::Justification::centred);
+        g.setFont (juce::FontOptions (14.0f));
+        g.drawText ("LOAD AUDIO  •  WAV / AIFF / FLAC / OGG",
+                    wave, juce::Justification::centred);
     }
 
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("LOCAL FILES  •  WAV EXPORT  •  DRAG TO DAW",
+    g.drawText ("DRAG THE WHITE MARKERS TO SET THE REGION",
+                wave.getX(), wave.getBottom() + 7, wave.getWidth(), 16,
+                juce::Justification::centred);
+
+    g.setColour (juce::Colours::grey);
+    g.drawText ("LOCAL FILES  •  SAMPLE-RATE CONVERSION  •  WAV EXPORT  •  DRAG TO DAW",
                 24, getHeight() - 24, getWidth() - 48, 16, juce::Justification::centred);
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
 {
-    auto area = getLocalBounds().reduced (24);
-    loadButton.setBounds (area.removeFromTop (38).withWidth (130));
-    fileLabel.setBounds (145, 22, getWidth() - 170, 30);
+    auto width = getWidth();
+    loadButton.setBounds (24, 68, 132, 28);
+    fileLabel.setBounds (168, 68, width - 192, 28);
 
-    area.removeFromTop (260);
-    startLabel.setBounds (area.removeFromTop (22).withWidth (55));
-    startSlider.setBounds (area.removeFromTop (34));
-    endLabel.setBounds (area.removeFromTop (22).withWidth (55));
-    endSlider.setBounds (area.removeFromTop (34));
+    startLabel.setBounds (24, 304, 70, 22);
+    startSlider.setBounds (100, 300, width - 124, 30);
+    endLabel.setBounds (24, 342, 70, 22);
+    endSlider.setBounds (100, 338, width - 124, 30);
 
-    auto buttons = area.removeFromTop (42);
-    previewButton.setBounds (buttons.removeFromLeft (150));
+    selectionInfo.setBounds (24, 374, width - 48, 22);
+
+    auto row = juce::Rectangle<int> (24, 410, width - 48, 30);
+    snapButton.setBounds (row.removeFromLeft (168));
+    monoButton.setBounds (row.removeFromLeft (132));
+    bitDepthBox.setBounds (row.removeFromLeft (130).reduced (2, 1));
+
+    auto buttons = juce::Rectangle<int> (24, 454, width - 48, 42);
+    previewButton.setBounds (buttons.removeFromLeft (130));
     buttons.removeFromLeft (10);
-    stopButton.setBounds (buttons.removeFromLeft (90));
+    stopButton.setBounds (buttons.removeFromLeft (82));
     buttons.removeFromLeft (10);
-    exportButton.setBounds (buttons.removeFromLeft (170));
+    exportButton.setBounds (buttons.removeFromLeft (176));
+}
+
+void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
+{
+    const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
+    const auto endSeconds = audioProcessor.getSourceDurationSeconds() * endSlider.getValue();
+    const auto duration = juce::jmax (0.0, endSeconds - startSeconds);
+    selectionInfo.setText ("IN  " + juce::String (startSeconds, 3) + " s    OUT  "
+        + juce::String (endSeconds, 3) + " s    LENGTH  " + juce::String (duration, 3)
+        + " s    SOURCE  " + juce::String (audioProcessor.getSourceSampleRate(), 0) + " Hz",
+        juce::dontSendNotification);
+}
+
+void SampleGrabberAudioProcessorEditor::setSelectionFromWaveform (int x)
+{
+    const auto wave = getWaveformBounds();
+    auto position = juce::jlimit (0.0, 1.0,
+        static_cast<double> (x - wave.getX()) / static_cast<double> (wave.getWidth()));
+
+    if (snapButton.getToggleState())
+        position = audioProcessor.snapToNearestZeroCrossing (position);
+
+    if (draggingStart)
+        startSlider.setValue (juce::jmin (position, endSlider.getValue() - 0.00001));
+    else if (draggingEnd)
+        endSlider.setValue (juce::jmax (position, startSlider.getValue() + 0.00001));
+}
+
+void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
+{
+    const auto wave = getWaveformBounds();
+    if (! audioProcessor.hasSourceAudio() || ! wave.contains (event.getPosition()))
+        return;
+
+    const auto startX = wave.getX() + juce::roundToInt (startSlider.getValue() * wave.getWidth());
+    const auto endX = wave.getX() + juce::roundToInt (endSlider.getValue() * wave.getWidth());
+    const auto distanceStart = std::abs (event.x - startX);
+    const auto distanceEnd = std::abs (event.x - endX);
+
+    draggingStart = distanceStart <= distanceEnd;
+    draggingEnd = ! draggingStart;
+    setSelectionFromWaveform (event.x);
+}
+
+void SampleGrabberAudioProcessorEditor::mouseDrag (const juce::MouseEvent& event)
+{
+    if (draggingStart || draggingEnd)
+        setSelectionFromWaveform (event.x);
+}
+
+void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
+{
+    draggingStart = false;
+    draggingEnd = false;
 }
 
 void SampleGrabberAudioProcessorEditor::timerCallback()
 {
-    const auto currentName = audioProcessor.getLoadedFileName();
-    fileLabel.setText (currentName.isNotEmpty() ? currentName : "No audio loaded",
-                       juce::dontSendNotification);
-    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW SELECTION");
+    const auto path = audioProcessor.getLoadedFilePath();
+    const auto name = audioProcessor.getLoadedFileName();
+    if (name.isNotEmpty() && ! juce::File (path).existsAsFile())
+        fileLabel.setText ("MISSING: " + name + "  —  LOAD AUDIO TO RELINK", juce::dontSendNotification);
+    else
+        fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
+
+    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW");
+    previewButton.setEnabled (audioProcessor.hasSourceAudio());
+    stopButton.setEnabled (audioProcessor.isPreviewing());
+    exportButton.setEnabled (audioProcessor.hasSourceAudio());
+    updateSelectionReadout();
 }
 
 void SampleGrabberAudioProcessorEditor::chooseAudioFile()
 {
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Select audio file", juce::File{}, "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+        "Load or relink audio", juce::File{}, "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [this, chooser] (const juce::FileChooser& fc)
-                          {
-                              const auto file = fc.getResult();
-                              if (file.existsAsFile())
-                              {
-                                  audioProcessor.stopPreview();
-                                  if (! audioProcessor.loadAudioFile (file))
-                                      juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-                                          "Sample Grabber", "The selected audio file could not be decoded.");
-                                  else
-                                  {
-                                      startSlider.setValue (0.0, juce::dontSendNotification);
-                                      endSlider.setValue (1.0, juce::dontSendNotification);
-                                      repaint();
-                                  }
-                              }
-                          });
+        [safeThis, chooser] (const juce::FileChooser& fc)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            const auto file = fc.getResult();
+            if (! file.existsAsFile())
+                return;
+
+            safeThis->audioProcessor.stopPreview();
+            if (! safeThis->audioProcessor.loadAudioFile (file))
+            {
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                    "Sample Grabber", "The file could not be decoded or exceeds the 1 GB decoded-memory safety limit.");
+                return;
+            }
+
+            safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
+            safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
+            safeThis->updateSelectionReadout();
+            safeThis->repaint();
+        });
 }
 
 void SampleGrabberAudioProcessorEditor::exportAndDrag()
 {
     if (! audioProcessor.hasSourceAudio())
-    {
-        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::InfoIcon,
-            "Sample Grabber", "Load an audio file first.");
         return;
-    }
+
+    auto baseName = juce::File (audioProcessor.getLoadedFilePath()).getFileNameWithoutExtension();
+    if (baseName.isEmpty())
+        baseName = "CRAY_LDR_SAMPLE";
 
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Export selected region", juce::File::getSpecialLocation (juce::File::userMusicDirectory)
-            .getChildFile ("CRAY_LDR_SAMPLE.wav"), "*.wav");
+        "Export selected region",
+        juce::File::getSpecialLocation (juce::File::userMusicDirectory)
+            .getChildFile (baseName + "_sample.wav"), "*.wav");
 
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode
+                              | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [this, chooser] (const juce::FileChooser& fc)
-                          {
-                              auto destination = fc.getResult();
-                              if (destination == juce::File{})
-                                  return;
-                              if (! destination.hasFileExtension ("wav"))
-                                  destination = destination.withFileExtension ("wav");
+        [safeThis, chooser] (const juce::FileChooser& fc)
+        {
+            if (safeThis == nullptr)
+                return;
 
-                              if (! audioProcessor.exportSelection (destination, startSlider.getValue(), endSlider.getValue()))
-                              {
-                                  juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-                                      "Sample Grabber", "The selected region could not be exported.");
-                                  return;
-                              }
+            auto destination = fc.getResult();
+            if (destination == juce::File{})
+                return;
+            if (! destination.hasFileExtension ("wav"))
+                destination = destination.withFileExtension ("wav");
 
-                              lastExportedFile = destination;
-                              juce::Component::performExternalDragDropOfFiles (
-                                  juce::StringArray { destination.getFullPathName() }, true, this);
-                          });
+            const auto depth = safeThis->bitDepthBox.getSelectedId();
+            const auto mono = safeThis->monoButton.getToggleState();
+            if (! safeThis->audioProcessor.exportSelection (destination,
+                    safeThis->startSlider.getValue(), safeThis->endSlider.getValue(), depth, mono))
+            {
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                    "Sample Grabber", "The selected region could not be exported.");
+                return;
+            }
+
+            safeThis->lastExportedFile = destination;
+            juce::Component::performExternalDragDropOfFiles (
+                juce::StringArray { destination.getFullPathName() }, true, safeThis);
+        });
 }
