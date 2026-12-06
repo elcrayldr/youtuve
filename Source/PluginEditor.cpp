@@ -191,6 +191,8 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
     g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 39, 72, 550, 23,
                 juce::Justification::left);
+    g.setColour (captureAudioDetected ? juce::Colour::fromRGB (112, 205, 124) : chalk.withAlpha (0.25f));
+    g.fillEllipse (static_cast<float> (getWidth() - 57), 49.0f, 9.0f, 9.0f);
 
     // Hand-drawn chalk underline and small dust flecks around the title.
     g.setColour (chalk.withAlpha (0.72f));
@@ -381,8 +383,18 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     previewButton.setEnabled (audioProcessor.hasSourceAudio());
     stopButton.setButtonText (captureInProgress ? "STOP CAPTURE" : "STOP");
     stopButton.setEnabled (captureInProgress || audioProcessor.isPreviewing());
-    if (captureInProgress && ! webCaptureProcess.isRunning())
-        finishWebCapture();
+    if (captureInProgress)
+    {
+        const auto captureStatus = captureStatusFile.loadFileAsString().trim();
+        const bool audioDetected = captureStatus == "AUDIO_DETECTED";
+        if (audioDetected != captureAudioDetected)
+        {
+            captureAudioDetected = audioDetected;
+            repaint();
+        }
+        if (! webCaptureProcess.isRunning())
+            finishWebCapture();
+    }
     exportButton.setEnabled (audioProcessor.hasSourceAudio());
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
         ? juce::Colour::fromRGB (66, 94, 57) : juce::Colour::fromRGB (34, 48, 37));
@@ -438,9 +450,12 @@ bool SampleGrabberAudioProcessorEditor::startWebCapture (const juce::String& add
                       + juce::String (juce::Random::getSystemRandom().nextInt());
     captureOutputFile = downloads.getChildFile ("capture_" + unique + ".wav");
     captureStopFile = downloads.getChildFile ("capture_" + unique + ".stop");
+    captureStatusFile = downloads.getChildFile ("capture_" + unique + ".status");
     captureStopFile.deleteFile();
+    captureStatusFile.deleteFile();
+    captureAudioDetected = false;
     juce::StringArray args { hostExe.getFullPathName(), address, captureOutputFile.getFullPathName(),
-                             "3600", captureStopFile.getFullPathName() };
+                             "3600", captureStopFile.getFullPathName(), captureStatusFile.getFullPathName() };
     if (! webCaptureProcess.start (args))
     {
         fileLabel.setText ("Could not start hidden WebView2 host", juce::dontSendNotification);
@@ -469,6 +484,8 @@ void SampleGrabberAudioProcessorEditor::requestCaptureStop()
 void SampleGrabberAudioProcessorEditor::finishWebCapture()
 {
     captureInProgress = false;
+    captureAudioDetected = false;
+    repaint();
     fetchUrlButton.setEnabled (true);
     const auto exitCode = webCaptureProcess.getExitCode();
     if (exitCode == 0 && captureOutputFile.existsAsFile() && captureOutputFile.getSize() > 44
@@ -488,6 +505,7 @@ void SampleGrabberAudioProcessorEditor::finishWebCapture()
             "The page may require playback interaction, authentication, or may not expose capturable audio. DRM is not bypassed.");
     }
     captureStopFile.deleteFile();
+    captureStatusFile.deleteFile();
 }
 
 void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
