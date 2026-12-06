@@ -26,8 +26,8 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
     startSlider.setRange (0.0, 0.99999, 0.00001);
     endSlider.setRange (0.00001, 1.0, 0.00001);
-    startSlider.setValue (0.0);
-    endSlider.setValue (1.0);
+    startSlider.setValue (audioProcessor.getSelectionStart());
+    endSlider.setValue (audioProcessor.getSelectionEnd());
 
     for (auto* label : { &startLabel, &endLabel, &selectionInfo })
     {
@@ -52,6 +52,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     {
         if (startSlider.getValue() >= endSlider.getValue())
             endSlider.setValue (juce::jmin (1.0, startSlider.getValue() + 0.00001), juce::dontSendNotification);
+        audioProcessor.setSelection (startSlider.getValue(), endSlider.getValue());
         updateSelectionReadout();
         repaint();
     };
@@ -59,6 +60,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     {
         if (endSlider.getValue() <= startSlider.getValue())
             startSlider.setValue (juce::jmax (0.0, endSlider.getValue() - 0.00001), juce::dontSendNotification);
+        audioProcessor.setSelection (startSlider.getValue(), endSlider.getValue());
         updateSelectionReadout();
         repaint();
     };
@@ -278,6 +280,7 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
 
             safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
             safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
+            safeThis->audioProcessor.setSelection (0.0, 1.0);
             safeThis->updateSelectionReadout();
             safeThis->repaint();
         });
