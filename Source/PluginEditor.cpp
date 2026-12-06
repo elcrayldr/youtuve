@@ -6,21 +6,24 @@
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setSize (820, 620);
+    setSize (820, 760);
     setResizable (true, true);
-    setResizeLimits (620, 580, 1600, 1100);
+    setResizeLimits (620, 620, 1600, 1500);
 
     for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
 
     addAndMakeVisible (fileLabel);
     addAndMakeVisible (urlInput);
-    urlInput.setTextToShowWhenEmpty ("Paste a direct audio file URL (WAV / AIFF / FLAC / OGG)", juce::Colours::grey);
-    urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (10, 13, 17));
-    urlInput.setColour (juce::TextEditor::textColourId, juce::Colours::white);
-    urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (55, 65, 72));
+    urlInput.setTextToShowWhenEmpty ("PASTE DIRECT AUDIO FILE URL  /  WAV · AIFF · FLAC · OGG", juce::Colour::fromRGB (190, 196, 177));
+    urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (24, 47, 34));
+    urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
+    urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (230, 226, 204));
+    urlInput.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour::fromRGB (255, 249, 224));
+    urlInput.setFont (juce::FontOptions ("Segoe Print", 13.0f));
     fileLabel.setText ("No audio loaded", juce::dontSendNotification);
-    fileLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    fileLabel.setColour (juce::Label::textColourId, juce::Colour::fromRGB (245, 241, 220));
+    fileLabel.setFont (juce::FontOptions ("Segoe Print", 13.0f));
     fileLabel.setJustificationType (juce::Justification::centredLeft);
 
     for (auto* slider : { &startSlider, &endSlider })
@@ -39,11 +42,13 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     for (auto* label : { &startLabel, &endLabel, &selectionInfo })
     {
         addAndMakeVisible (*label);
-        label->setColour (juce::Label::textColourId, juce::Colours::silver);
+        label->setColour (juce::Label::textColourId, juce::Colour::fromRGB (235, 231, 210));
+        label->setFont (juce::FontOptions ("Segoe Print", 12.0f));
     }
     startLabel.setText ("START", juce::dontSendNotification);
     endLabel.setText ("END", juce::dontSendNotification);
     selectionInfo.setJustificationType (juce::Justification::centredRight);
+    selectionInfo.setFont (juce::FontOptions ("Segoe Print", 11.0f));
 
     addAndMakeVisible (snapButton);
     addAndMakeVisible (monoButton);
@@ -54,6 +59,31 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     bitDepthBox.addItem ("24-bit WAV", 24);
     bitDepthBox.addItem ("32-bit WAV", 32);
     bitDepthBox.setSelectedId (24);
+
+    const auto chalk = juce::Colour::fromRGB (244, 240, 218);
+    const auto board = juce::Colour::fromRGB (29, 57, 41);
+    for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
+    {
+        button->setColour (juce::TextButton::buttonColourId, board.brighter (0.12f));
+        button->setColour (juce::TextButton::buttonOnColourId, juce::Colour::fromRGB (74, 105, 68));
+        button->setColour (juce::TextButton::textColourOffId, chalk);
+        button->setColour (juce::TextButton::textColourOnId, chalk);
+        button->setLookAndFeel (nullptr);
+    }
+    for (auto* toggle : { &snapButton, &monoButton })
+        toggle->setColour (juce::ToggleButton::textColourId, chalk);
+    bitDepthBox.setColour (juce::ComboBox::backgroundColourId, board);
+    bitDepthBox.setColour (juce::ComboBox::textColourId, chalk);
+    bitDepthBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
+    for (auto* slider : { &startSlider, &endSlider })
+    {
+        slider->setColour (juce::Slider::thumbColourId, chalk);
+        slider->setColour (juce::Slider::trackColourId, chalk.withAlpha (0.75f));
+        slider->setColour (juce::Slider::backgroundColourId, juce::Colour::fromRGB (15, 35, 25));
+        slider->setColour (juce::Slider::textBoxTextColourId, chalk);
+        slider->setColour (juce::Slider::textBoxBackgroundColourId, board);
+        slider->setColour (juce::Slider::textBoxOutlineColourId, chalk.withAlpha (0.7f));
+    }
 
     startSlider.onValueChange = [this]
     {
@@ -87,114 +117,166 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    return { 24, 142, getWidth() - 48, 166 };
+    return { 36, 220, getWidth() - 72, 205 };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour::fromRGB (15, 18, 22));
+    const auto bounds = getLocalBounds().toFloat();
+    const auto chalk = juce::Colour::fromRGB (245, 241, 220);
+    const auto board = juce::Colour::fromRGB (30, 59, 42);
 
-    g.setColour (juce::Colour::fromRGB (25, 30, 36));
-    g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (8.0f), 12.0f);
+    g.fillAll (juce::Colour::fromRGB (17, 19, 17));
 
-    g.setColour (juce::Colours::white);
-    g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
-    g.drawText ("CRAY LDR", 24, 18, 250, 32, juce::Justification::left);
+    // Layered, worn timber frame.
+    g.setColour (juce::Colour::fromRGB (75, 43, 25));
+    g.fillRoundedRectangle (bounds.reduced (5.0f), 13.0f);
+    g.setColour (juce::Colour::fromRGB (137, 91, 52));
+    g.drawRoundedRectangle (bounds.reduced (7.0f), 11.0f, 5.0f);
+    g.setColour (juce::Colour::fromRGB (184, 137, 82).withAlpha (0.72f));
+    g.drawRoundedRectangle (bounds.reduced (13.0f), 8.0f, 1.5f);
+    juce::Random woodNoise (0x4c4452);
+    for (int i = 0; i < 34; ++i)
+    {
+        const auto x = 15.0f + woodNoise.nextFloat() * (getWidth() - 30.0f);
+        const auto y = (i % 2 == 0 ? 10.0f : getHeight() - 10.0f) + woodNoise.nextFloat() * 5.0f;
+        g.setColour (juce::Colour::fromRGB (35, 22, 14).withAlpha (0.18f));
+        g.drawLine (x, y, x + 12.0f + woodNoise.nextFloat() * 45.0f, y + 0.7f, 1.0f);
+    }
 
-    g.setColour (juce::Colour::fromRGB (0, 210, 180));
-    g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 26, 52, 460, 20,
+    // Chalkboard surface and subtle deterministic chalk dust.
+    auto boardBounds = bounds.reduced (21.0f);
+    g.setColour (board.darker (0.35f));
+    g.fillRoundedRectangle (boardBounds, 5.0f);
+    g.setColour (board);
+    g.fillRoundedRectangle (boardBounds.reduced (3.0f), 4.0f);
+    juce::Random dust (0x51a1c0);
+    for (int i = 0; i < 1250; ++i)
+    {
+        const auto x = boardBounds.getX() + 8.0f + dust.nextFloat() * (boardBounds.getWidth() - 16.0f);
+        const auto y = boardBounds.getY() + 8.0f + dust.nextFloat() * (boardBounds.getHeight() - 16.0f);
+        const auto radius = 0.25f + dust.nextFloat() * 0.85f;
+        g.setColour (chalk.withAlpha (0.025f + dust.nextFloat() * 0.055f));
+        g.fillEllipse (x, y, radius, radius);
+    }
+
+    g.setColour (chalk.withAlpha (0.92f));
+    g.setFont (juce::FontOptions ("Segoe Print", 31.0f, juce::Font::bold));
+    g.drawText ("CRAY LDR", 35, 27, 330, 43, juce::Justification::left);
+    g.setFont (juce::FontOptions ("Segoe Print", 13.0f));
+    g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 39, 72, 550, 23,
                 juce::Justification::left);
 
-    const auto wave = getWaveformBounds();
-    g.setColour (juce::Colour::fromRGB (9, 12, 16));
-    g.fillRoundedRectangle (wave.toFloat(), 7.0f);
+    // Hand-drawn chalk underline and small dust flecks around the title.
+    g.setColour (chalk.withAlpha (0.72f));
+    g.drawLine (37.0f, 98.0f, 356.0f, 96.5f, 1.4f);
+    g.drawLine (39.0f, 100.0f, 350.0f, 99.0f, 0.55f);
+    juce::Random titleDust (0x77aa);
+    for (int i = 0; i < 42; ++i)
+    {
+        const auto x = 36.0f + titleDust.nextFloat() * 326.0f;
+        const auto y = 89.0f + titleDust.nextFloat() * 14.0f;
+        g.setColour (chalk.withAlpha (0.12f));
+        g.fillEllipse (x, y, 0.8f, 0.8f);
+    }
 
+    // Waveform panel framed as a chalk sketch.
+    const auto wave = getWaveformBounds();
+    g.setColour (juce::Colour::fromRGB (16, 39, 27).withAlpha (0.96f));
+    g.fillRoundedRectangle (wave.toFloat(), 3.0f);
+    g.setColour (chalk.withAlpha (0.82f));
+    g.drawRoundedRectangle (wave.toFloat().reduced (1.0f), 3.0f, 1.25f);
     for (int division = 1; division < 8; ++division)
     {
         const auto x = wave.getX() + wave.getWidth() * division / 8;
-        g.setColour (juce::Colours::white.withAlpha (0.07f));
-        g.drawVerticalLine (x, static_cast<float> (wave.getY()), static_cast<float> (wave.getBottom()));
+        g.setColour (chalk.withAlpha (0.10f));
+        g.drawVerticalLine (x, static_cast<float> (wave.getY() + 5),
+                            static_cast<float> (wave.getBottom() - 5));
     }
 
     if (audioProcessor.hasSourceAudio())
     {
         const auto startX = wave.getX() + juce::roundToInt (startSlider.getValue() * wave.getWidth());
         const auto endX = wave.getX() + juce::roundToInt (endSlider.getValue() * wave.getWidth());
-
-        g.setColour (juce::Colour (0x5530d8c0));
+        g.setColour (juce::Colour::fromRGB (205, 218, 164).withAlpha (0.12f));
         g.fillRect (juce::Rectangle<int> (startX, wave.getY(), juce::jmax (1, endX - startX), wave.getHeight()));
 
         const auto peaks = audioProcessor.getWaveformPeaks (wave.getWidth());
         const auto mid = wave.getCentreY();
+        juce::Random waveformDust (0x91c2);
         for (int x = 0; x < peaks.size(); ++x)
         {
             const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (x));
             const auto height = juce::jmax (1.0f, peak * static_cast<float> (wave.getHeight()) * 0.44f);
-            g.setColour (juce::Colour::fromRGB (0, 210, 180).withAlpha (0.9f));
-            g.drawVerticalLine (wave.getX() + x, static_cast<float> (mid) - height,
+            const auto px = wave.getX() + x;
+            g.setColour (chalk.withAlpha (0.83f));
+            g.drawVerticalLine (px, static_cast<float> (mid) - height,
                                 static_cast<float> (mid) + height);
+            if (x % 3 == 0)
+            {
+                g.setColour (chalk.withAlpha (0.20f));
+                g.fillEllipse (static_cast<float> (px) + waveformDust.nextFloat(),
+                               static_cast<float> (mid) - height - 1.0f, 1.0f, 1.0f);
+            }
         }
 
-        g.setColour (juce::Colours::white.withAlpha (0.95f));
-        g.drawLine (static_cast<float> (startX), static_cast<float> (wave.getY()),
-                    static_cast<float> (startX), static_cast<float> (wave.getBottom()), 2.0f);
-        g.drawLine (static_cast<float> (endX), static_cast<float> (wave.getY()),
-                    static_cast<float> (endX), static_cast<float> (wave.getBottom()), 2.0f);
-
-        g.setColour (juce::Colour::fromRGB (0, 210, 180));
-        g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (startX - 4),
-            static_cast<float> (wave.getY() + 5), 8.0f, 16.0f), 3.0f);
-        g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (endX - 4),
-            static_cast<float> (wave.getY() + 5), 8.0f, 16.0f), 3.0f);
+        g.setColour (chalk);
+        g.drawLine (static_cast<float> (startX), static_cast<float> (wave.getY() + 2),
+                    static_cast<float> (startX), static_cast<float> (wave.getBottom() - 2), 1.8f);
+        g.drawLine (static_cast<float> (endX), static_cast<float> (wave.getY() + 2),
+                    static_cast<float> (endX), static_cast<float> (wave.getBottom() - 2), 1.8f);
+        g.fillEllipse (static_cast<float> (startX - 4), static_cast<float> (wave.getY() + 7), 8.0f, 8.0f);
+        g.fillEllipse (static_cast<float> (endX - 4), static_cast<float> (wave.getY() + 7), 8.0f, 8.0f);
     }
     else
     {
-        g.setColour (juce::Colours::grey);
-        g.setFont (juce::FontOptions (14.0f));
-        g.drawText ("LOAD AUDIO  •  WAV / AIFF / FLAC / OGG",
+        g.setColour (chalk.withAlpha (0.76f));
+        g.setFont (juce::FontOptions ("Segoe Print", 14.0f));
+        g.drawText ("OPEN AUDIO  •  WAV / AIFF / FLAC / OGG",
                     wave, juce::Justification::centred);
     }
 
-    g.setColour (juce::Colours::grey);
-    g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("DRAG THE WHITE MARKERS TO SET THE REGION",
-                wave.getX(), wave.getBottom() + 7, wave.getWidth(), 16,
+    g.setColour (chalk.withAlpha (0.76f));
+    g.setFont (juce::FontOptions ("Segoe Print", 10.5f));
+    g.drawText ("DRAG THE CHALK MARKERS TO SET THE REGION",
+                wave.getX(), wave.getBottom() + 7, wave.getWidth(), 18,
                 juce::Justification::centred);
 
-    g.setColour (juce::Colours::grey);
-    g.drawText ("LOCAL FILES  •  SAMPLE-RATE CONVERSION  •  WAV EXPORT  •  DRAG TO DAW",
-                24, getHeight() - 24, getWidth() - 48, 16, juce::Justification::centred);
+    g.setColour (chalk.withAlpha (0.55f));
+    g.setFont (juce::FontOptions ("Segoe Print", 10.0f));
+    g.drawText ("LOCAL AUDIO  •  WAV EXPORT  •  SAMPLE-ACCURATE REGION",
+                35, getHeight() - 38, getWidth() - 70, 18, juce::Justification::centred);
 }
-
 void SampleGrabberAudioProcessorEditor::resized()
 {
-    auto width = getWidth();
-    loadButton.setBounds (24, 68, 132, 28);
-    fileLabel.setBounds (168, 68, width - 192, 28);
-    urlInput.setBounds (24, 102, width - 210, 28);
-    fetchUrlButton.setBounds (width - 176, 102, 152, 28);
+    const auto width = getWidth();
+    loadButton.setButtonText ("OPEN AUDIO");
+    fetchUrlButton.setButtonText ("IMPORT URL");
+    exportButton.setButtonText ("DRAG TO DAW");
+    loadButton.setBounds (36, 112, 150, 34);
+    fileLabel.setBounds (200, 112, width - 236, 34);
 
-    startLabel.setBounds (24, 342, 70, 22);
-    startSlider.setBounds (100, 338, width - 124, 30);
-    endLabel.setBounds (24, 380, 70, 22);
-    endSlider.setBounds (100, 376, width - 124, 30);
+    urlInput.setBounds (36, 158, width - 224, 36);
+    fetchUrlButton.setBounds (width - 176, 158, 140, 36);
 
-    selectionInfo.setBounds (24, 412, width - 48, 22);
+    startLabel.setBounds (36, 462, 76, 25);
+    startSlider.setBounds (112, 457, width - 148, 32);
+    endLabel.setBounds (36, 503, 76, 25);
+    endSlider.setBounds (112, 498, width - 148, 32);
+    selectionInfo.setBounds (36, 535, width - 72, 25);
 
-    auto row = juce::Rectangle<int> (24, 448, width - 48, 30);
-    snapButton.setBounds (row.removeFromLeft (168));
-    monoButton.setBounds (row.removeFromLeft (132));
-    bitDepthBox.setBounds (row.removeFromLeft (130).reduced (2, 1));
+    auto row = juce::Rectangle<int> (36, 578, width - 72, 34);
+    snapButton.setBounds (row.removeFromLeft (180));
+    monoButton.setBounds (row.removeFromLeft (145));
+    bitDepthBox.setBounds (row.removeFromLeft (145).reduced (2, 1));
 
-    auto buttons = juce::Rectangle<int> (24, 492, width - 48, 42);
-    previewButton.setBounds (buttons.removeFromLeft (130));
-    buttons.removeFromLeft (10);
-    stopButton.setBounds (buttons.removeFromLeft (82));
-    buttons.removeFromLeft (10);
-    exportButton.setBounds (buttons.removeFromLeft (176));
+    auto buttons = juce::Rectangle<int> (36, 636, width - 72, 54);
+    previewButton.setBounds (buttons.removeFromLeft (142));
+    buttons.removeFromLeft (12);
+    stopButton.setBounds (buttons.removeFromLeft (90));
+    buttons.removeFromLeft (12);
+    exportButton.setBounds (buttons.removeFromLeft (width - 328));
 }
-
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
     const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
@@ -262,6 +344,8 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     previewButton.setEnabled (audioProcessor.hasSourceAudio());
     stopButton.setEnabled (audioProcessor.isPreviewing());
     exportButton.setEnabled (audioProcessor.hasSourceAudio());
+    exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
+        ? juce::Colour::fromRGB (66, 94, 57) : juce::Colour::fromRGB (34, 48, 37));
     updateSelectionReadout();
 }
 
