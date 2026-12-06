@@ -29,8 +29,24 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     startLabel.setColour (juce::Label::textColourId, juce::Colours::silver);
     endLabel.setColour (juce::Label::textColourId, juce::Colours::silver);
 
+    startSlider.onValueChange = [this]
+    {
+        if (startSlider.getValue() >= endSlider.getValue())
+            endSlider.setValue (juce::jmin (1.0, startSlider.getValue() + 0.0001), juce::dontSendNotification);
+        repaint();
+    };
+    endSlider.onValueChange = [this]
+    {
+        if (endSlider.getValue() <= startSlider.getValue())
+            startSlider.setValue (juce::jmax (0.0, endSlider.getValue() - 0.0001), juce::dontSendNotification);
+        repaint();
+    };
+
     loadButton.onClick = [this] { chooseAudioFile(); };
-    previewButton.onClick = [this] { audioProcessor.startPreview(); };
+    previewButton.onClick = [this]
+    {
+        audioProcessor.startPreview (startSlider.getValue(), endSlider.getValue());
+    };
     stopButton.onClick = [this] { audioProcessor.stopPreview(); };
     exportButton.onClick = [this] { exportAndDrag(); };
 
@@ -40,50 +56,52 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour::fromRGB (18, 20, 24));
+    const juce::Rectangle<int> waveformArea (34, 105, getWidth() - 68, 160);
     g.setColour (juce::Colour::fromRGB (30, 34, 41));
-    g.fillRoundedRectangle (20.0f, 90.0f, static_cast<float> (getWidth() - 40), 190.0f, 10.0f);
+    g.fillRoundedRectangle (waveformArea.toFloat(), 8.0f);
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions (24.0f, juce::Font::bold));
     g.drawText ("CRAY LDR", 24, 18, 240, 32, juce::Justification::left);
     g.setColour (juce::Colour::fromRGB (0, 210, 180));
     g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawText ("SAMPLE GRABBER  /  V0.1", 26, 52, 300, 20, juce::Justification::left);
+    g.drawText ("SAMPLE GRABBER  /  V0.2", 26, 52, 300, 20, juce::Justification::left);
 
-    const auto& source = audioProcessor.getSourceBuffer();
-    if (source.getNumSamples() > 0)
+    if (audioProcessor.hasSourceAudio())
     {
-        auto area = juce::Rectangle<int> (34, 105, getWidth() - 68, 160);
-        const auto* samples = source.getReadPointer (0);
-        const auto step = juce::jmax (1, source.getNumSamples() / area.getWidth());
-        const auto mid = area.getCentreY();
-
-        g.setColour (juce::Colour::fromRGB (0, 210, 180));
-        for (int x = 0; x < area.getWidth(); ++x)
-        {
-            const auto index = juce::jmin (source.getNumSamples() - 1, x * step);
-            float peak = 0.0f;
-            for (int j = 0; j < step && index + j < source.getNumSamples(); ++j)
-                peak = juce::jmax (peak, std::abs (samples[index + j]));
-            const auto height = juce::jmax (1.0f, peak * 65.0f);
-            g.drawVerticalLine (area.getX() + x, static_cast<float> (mid) - height, static_cast<float> (mid) + height);
-        }
+        const auto startX = waveformArea.getX() + static_cast<int> (startSlider.getValue() * waveformArea.getWidth());
+        const auto endX = waveformArea.getX() + static_cast<int> (endSlider.getValue() * waveformArea.getWidth());
 
         g.setColour (juce::Colour (0x5530d8c0));
-        const auto x1 = area.getX() + static_cast<int> (startSlider.getValue() * area.getWidth());
-        const auto x2 = area.getX() + static_cast<int> (endSlider.getValue() * area.getWidth());
-        g.fillRect (juce::Rectangle<int> (x1, area.getY(), juce::jmax (0, x2 - x1), area.getHeight()));
+        g.fillRect (juce::Rectangle<int> (startX, waveformArea.getY(), juce::jmax (0, endX - startX), waveformArea.getHeight()));
+
+        const auto peaks = audioProcessor.getWaveformPeaks (waveformArea.getWidth());
+        const auto mid = waveformArea.getCentreY();
+        g.setColour (juce::Colour::fromRGB (0, 210, 180));
+        for (int x = 0; x < peaks.size(); ++x)
+        {
+            const auto height = juce::jmax (1.0f, peaks.getReference (x) * 65.0f);
+            g.drawVerticalLine (waveformArea.getX() + x,
+                                static_cast<float> (mid) - height,
+                                static_cast<float> (mid) + height);
+        }
+
+        g.setColour (juce::Colours::white.withAlpha (0.8f));
+        g.drawVerticalLine (startX, static_cast<float> (waveformArea.getY()), static_cast<float> (waveformArea.getBottom()));
+        g.drawVerticalLine (endX, static_cast<float> (waveformArea.getY()), static_cast<float> (waveformArea.getBottom()));
     }
     else
     {
         g.setColour (juce::Colours::grey);
         g.setFont (juce::FontOptions (15.0f));
-        g.drawText ("Load a local audio file to preview and select a region", 35, 155, getWidth() - 70, 30, juce::Justification::centred);
+        g.drawText ("Load a local audio file to preview and select a region",
+                    waveformArea, juce::Justification::centred);
     }
 
     g.setColour (juce::Colours::grey);
     g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("LOCAL FILES  •  WAV EXPORT  •  DRAG TO DAW", 24, getHeight() - 24, getWidth() - 48, 16, juce::Justification::centred);
+    g.drawText ("LOCAL FILES  •  WAV EXPORT  •  DRAG TO DAW",
+                24, getHeight() - 24, getWidth() - 48, 16, juce::Justification::centred);
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
@@ -99,7 +117,7 @@ void SampleGrabberAudioProcessorEditor::resized()
     endSlider.setBounds (area.removeFromTop (34));
 
     auto buttons = area.removeFromTop (42);
-    previewButton.setBounds (buttons.removeFromLeft (120));
+    previewButton.setBounds (buttons.removeFromLeft (150));
     buttons.removeFromLeft (10);
     stopButton.setBounds (buttons.removeFromLeft (90));
     buttons.removeFromLeft (10);
@@ -108,12 +126,10 @@ void SampleGrabberAudioProcessorEditor::resized()
 
 void SampleGrabberAudioProcessorEditor::timerCallback()
 {
-    fileLabel.setText (audioProcessor.getLoadedFileName().isNotEmpty()
-                           ? audioProcessor.getLoadedFileName()
-                           : "No audio loaded",
+    const auto currentName = audioProcessor.getLoadedFileName();
+    fileLabel.setText (currentName.isNotEmpty() ? currentName : "No audio loaded",
                        juce::dontSendNotification);
-    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW");
-    repaint (20, 90, getWidth() - 40, 190);
+    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW SELECTION");
 }
 
 void SampleGrabberAudioProcessorEditor::chooseAudioFile()
@@ -130,14 +146,19 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
                                   if (! audioProcessor.loadAudioFile (file))
                                       juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
                                           "Sample Grabber", "The selected audio file could not be decoded.");
+                                  else
+                                  {
+                                      startSlider.setValue (0.0, juce::dontSendNotification);
+                                      endSlider.setValue (1.0, juce::dontSendNotification);
+                                      repaint();
+                                  }
                               }
                           });
 }
 
 void SampleGrabberAudioProcessorEditor::exportAndDrag()
 {
-    const auto& source = audioProcessor.getSourceBuffer();
-    if (source.getNumSamples() == 0)
+    if (! audioProcessor.hasSourceAudio())
     {
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::InfoIcon,
             "Sample Grabber", "Load an audio file first.");
