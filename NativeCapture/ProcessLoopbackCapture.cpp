@@ -175,8 +175,22 @@ public:
 
         if (SUCCEEDED(hr))
         {
-            const DWORD wait = WaitForSingleObject(activationEvent, 15000);
-            if (wait != WAIT_OBJECT_0)
+            DWORD wait = WAIT_TIMEOUT;
+            const ULONGLONG activationDeadline = GetTickCount64() + 15000ull;
+            bool stopRequestedDuringActivation = false;
+            while (wait == WAIT_TIMEOUT && GetTickCount64() < activationDeadline)
+            {
+                if (!stopPath.empty()
+                    && GetFileAttributesW(stopPath.c_str()) != INVALID_FILE_ATTRIBUTES)
+                {
+                    stopRequestedDuringActivation = true;
+                    break;
+                }
+                wait = WaitForSingleObject(activationEvent, 100);
+            }
+            if (stopRequestedDuringActivation)
+                hr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            else if (wait != WAIT_OBJECT_0)
                 hr = wait == WAIT_TIMEOUT ? HRESULT_FROM_WIN32(ERROR_TIMEOUT)
                                           : HRESULT_FROM_WIN32(GetLastError());
             else
@@ -324,7 +338,8 @@ public:
                             const auto sampleCount = bytes / sizeof(std::int16_t);
                             for (std::size_t sample = 0; sample < sampleCount; ++sample)
                             {
-                                if (std::abs(static_cast<int>(samples[sample])) >= 2)
+                                if (!nonSilentAudioDetected
+                                    && std::abs(static_cast<int>(samples[sample])) >= 2)
                                 {
                                     nonSilentAudioDetected = true;
                                     writeStatus(statusPath, L"AUDIO_DETECTED");
