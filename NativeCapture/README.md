@@ -2,7 +2,7 @@
 
 ## Components
 
-- `CrayWebCaptureHost.exe`: starts an invisible WebView2 controller, navigates to an HTTP(S) page, makes a best-effort request to play HTML audio/video elements, and starts process-tree capture.
+- `CrayWebCaptureHost.exe`: starts an invisible WebView2 controller, navigates to an HTTP(S) page, starts process-tree capture, waits for the capture helper's `CAPTURING` state, and only then makes a best-effort request to play HTML audio/video elements.
 - `CrayProcessCapture.exe`: captures the host PID and descendants with Windows WASAPI Process Loopback and writes 48 kHz stereo PCM16 WAV.
 - The VST3 launches the host for page URLs, requests stop through a stop-flag file, polls a status file, and loads the finalized WAV into the existing waveform.
 - Direct WAV, AIFF, FLAC and OGG file URLs continue to use the direct downloader.
