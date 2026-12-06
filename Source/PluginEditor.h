@@ -26,12 +26,12 @@ private:
     juce::Rectangle<int> getWaveformBounds() const;
 
     SampleGrabberAudioProcessor& audioProcessor;
-    juce::TextButton loadButton { "LOAD AUDIO" };
-    juce::TextButton fetchUrlButton { "FETCH AUDIO URL" };
+    juce::TextButton loadButton { "OPEN AUDIO" };
+    juce::TextButton fetchUrlButton { "IMPORT URL" };
     juce::TextEditor urlInput;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
-    juce::TextButton exportButton { "EXPORT + DRAG" };
+    juce::TextButton exportButton { "DRAG TO DAW" };
     juce::ToggleButton snapButton { "ZERO-CROSS SNAP" };
     juce::ToggleButton monoButton { "MONO EXPORT" };
     juce::ComboBox bitDepthBox;
