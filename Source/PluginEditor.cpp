@@ -363,7 +363,13 @@ SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
     if (captureInProgress)
     {
         requestCaptureStop();
-        webCaptureProcess.waitForProcessToFinish (2500);
+        if (! webCaptureProcess.waitForProcessToFinish (6000))
+        {
+            // The helper host owns a kill-on-close job for its capture child.
+            // If shutdown stalls, killing the host also terminates that child.
+            webCaptureProcess.kill();
+            webCaptureProcess.waitForProcessToFinish (1000);
+        }
     }
 }
 
