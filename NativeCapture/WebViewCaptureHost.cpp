@@ -177,7 +177,7 @@ struct Host
                 {
                     if (FAILED(scriptResult))
                         std::wcerr << L"WebView2 playback request failed: 0x"
-                                   << std::hex << static_cast<unsigned long>(scriptResult) << L"\\n";
+                                   << std::hex << static_cast<unsigned long>(scriptResult) << L"\n";
                     return S_OK;
                 }).Get());
     }
