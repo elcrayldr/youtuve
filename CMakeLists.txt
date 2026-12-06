@@ -64,24 +64,29 @@ if (MSVC)
     target_compile_options(CRAY_LDR_SAMPLE_GRABBER PRIVATE /W4 /permissive-)
 endif()
 
-# Standalone native capture harness. Kept separate from the VST audio callback:
-# process-loopback activation and file I/O must never run on the real-time thread.
 if (WIN32)
-    add_executable(CrayProcessCapture
-        NativeCapture/ProcessLoopbackCapture.cpp
-    )
+    add_executable(CrayProcessCapture NativeCapture/ProcessLoopbackCapture.cpp)
     target_compile_definitions(CrayProcessCapture PRIVATE
-        WINVER=0x0A00
-        _WIN32_WINNT=0x0A00
-        NOMINMAX
-        WIN32_LEAN_AND_MEAN
+        WINVER=0x0A00 _WIN32_WINNT=0x0A00 NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(CrayProcessCapture PRIVATE ole32 mmdevapi uuid)
+
+    FetchContent_Declare(
+        WebView2SDK
+        URL https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2903.40
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
-    target_link_libraries(CrayProcessCapture PRIVATE
-        ole32
-        mmdevapi
-        uuid
-    )
+    FetchContent_MakeAvailable(WebView2SDK)
+
+    set(WEBVIEW2_ROOT "${webview2sdk_SOURCE_DIR}/build/native")
+    add_executable(CrayWebCaptureHost NativeCapture/WebViewCaptureHost.cpp)
+    target_include_directories(CrayWebCaptureHost PRIVATE "${WEBVIEW2_ROOT}/include")
+    target_link_libraries(CrayWebCaptureHost PRIVATE
+        "${WEBVIEW2_ROOT}/x64/WebView2LoaderStatic.lib"
+        ole32 user32 shlwapi)
+    target_compile_definitions(CrayWebCaptureHost PRIVATE
+        WINVER=0x0A00 _WIN32_WINNT=0x0A00 NOMINMAX WIN32_LEAN_AND_MEAN)
     if (MSVC)
         target_compile_options(CrayProcessCapture PRIVATE /W4 /permissive- /EHsc)
+        target_compile_options(CrayWebCaptureHost PRIVATE /W4 /permissive- /EHsc)
     endif()
 endif()
