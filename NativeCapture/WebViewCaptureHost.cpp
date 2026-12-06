@@ -131,7 +131,16 @@ struct Host
                                 }
 
                                 controller = created;
-                                controller->put_IsVisible(FALSE);
+                                // Keep the native top-level HWND unshown, but mark the WebView controller
+                                // visible. WebView2 can throttle/suspend media in an invisible controller;
+                                // IsVisible(TRUE) allows playback while the parent window remains hidden.
+                                const HRESULT visibilityHr = controller->put_IsVisible(TRUE);
+                                if (FAILED(visibilityHr))
+                                {
+                                    result = visibilityHr;
+                                    PostQuitMessage(1);
+                                    return S_OK;
+                                }
                                 RECT bounds{ 0, 0, 1, 1 };
                                 controller->put_Bounds(bounds);
 
