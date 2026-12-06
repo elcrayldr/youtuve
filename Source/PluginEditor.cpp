@@ -369,10 +369,13 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
 {
     const auto path = audioProcessor.getLoadedFilePath();
     const auto name = audioProcessor.getLoadedFileName();
-    if (name.isNotEmpty() && ! juce::File (path).existsAsFile())
-        fileLabel.setText ("MISSING: " + name + "  —  LOAD AUDIO TO RELINK", juce::dontSendNotification);
-    else
-        fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
+    if (! captureInProgress)
+    {
+        if (name.isNotEmpty() && ! juce::File (path).existsAsFile())
+            fileLabel.setText ("MISSING: " + name + "  —  LOAD AUDIO TO RELINK", juce::dontSendNotification);
+        else
+            fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
+    }
 
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio());
