@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "CRAY LDR Sample Grabber Capture",
+  "version": "1.0.0",
+  "description": "Captures the audio of the selected Chrome tab for CRAY LDR Sample Grabber.",
+  "minimum_chrome_version": "127",
+  "permissions": ["tabCapture", "offscreen", "downloads", "storage"],
+  "action": { "default_popup": "popup.html", "default_title": "Capture tab audio" },
+  "background": { "service_worker": "background.js" },
+  "commands": {
+    "toggle-recording": {
+      "suggested_key": { "default": "Alt+Shift+U" },
+      "description": "Start or stop tab audio capture"
+    }
+  }
+}
