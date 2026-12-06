@@ -20,6 +20,7 @@ New-Item -ItemType Directory -Path $work | Out-Null
 
 $sourceWav = Join-Path $work "known_440hz.wav"
 $capturedWav = Join-Path $work "captured_process.wav"
+$stopFile = Join-Path $work "stop.flag"
 $playerScript = Join-Path $work "play.ps1"
 
 try {
@@ -61,7 +62,7 @@ $player.PlaySync()
     $playerProcess = Start-Process -FilePath $powershell -ArgumentList $arguments -PassThru -WindowStyle Hidden
 
     Start-Sleep -Milliseconds 350
-    & $CaptureExe --capture $playerProcess.Id $capturedWav 6
+    & $CaptureExe --capture $playerProcess.Id $capturedWav 6 $stopFile
     if ($LASTEXITCODE -ne 0) {
         throw "The process-loopback executable returned exit code $LASTEXITCODE."
     }
