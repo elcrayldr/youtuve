@@ -1,17 +1,24 @@
 #include "PluginEditor.h"
 #include <cmath>
+#include <array>
+#include <thread>
 
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setSize (820, 560);
+    setSize (820, 620);
     setResizable (true, true);
-    setResizeLimits (620, 520, 1600, 1100);
+    setResizeLimits (620, 580, 1600, 1100);
 
-    for (auto* button : { &loadButton, &previewButton, &stopButton, &exportButton })
+    for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
 
     addAndMakeVisible (fileLabel);
+    addAndMakeVisible (urlInput);
+    urlInput.setTextToShowWhenEmpty ("Paste a direct audio file URL (WAV / AIFF / FLAC / OGG)", juce::Colours::grey);
+    urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (10, 13, 17));
+    urlInput.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+    urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (55, 65, 72));
     fileLabel.setText ("No audio loaded", juce::dontSendNotification);
     fileLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     fileLabel.setJustificationType (juce::Justification::centredLeft);
@@ -66,6 +73,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
 
     loadButton.onClick = [this] { chooseAudioFile(); };
+    fetchUrlButton.onClick = [this] { fetchDirectAudioUrl(); };
     previewButton.onClick = [this]
     {
         audioProcessor.startPreview (startSlider.getValue(), endSlider.getValue());
@@ -79,7 +87,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    return { 24, 104, getWidth() - 48, 166 };
+    return { 24, 142, getWidth() - 48, 166 };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
@@ -164,20 +172,22 @@ void SampleGrabberAudioProcessorEditor::resized()
     auto width = getWidth();
     loadButton.setBounds (24, 68, 132, 28);
     fileLabel.setBounds (168, 68, width - 192, 28);
+    urlInput.setBounds (24, 102, width - 210, 28);
+    fetchUrlButton.setBounds (width - 176, 102, 152, 28);
 
-    startLabel.setBounds (24, 304, 70, 22);
-    startSlider.setBounds (100, 300, width - 124, 30);
-    endLabel.setBounds (24, 342, 70, 22);
-    endSlider.setBounds (100, 338, width - 124, 30);
+    startLabel.setBounds (24, 342, 70, 22);
+    startSlider.setBounds (100, 338, width - 124, 30);
+    endLabel.setBounds (24, 380, 70, 22);
+    endSlider.setBounds (100, 376, width - 124, 30);
 
-    selectionInfo.setBounds (24, 374, width - 48, 22);
+    selectionInfo.setBounds (24, 412, width - 48, 22);
 
-    auto row = juce::Rectangle<int> (24, 410, width - 48, 30);
+    auto row = juce::Rectangle<int> (24, 448, width - 48, 30);
     snapButton.setBounds (row.removeFromLeft (168));
     monoButton.setBounds (row.removeFromLeft (132));
     bitDepthBox.setBounds (row.removeFromLeft (130).reduced (2, 1));
 
-    auto buttons = juce::Rectangle<int> (24, 454, width - 48, 42);
+    auto buttons = juce::Rectangle<int> (24, 492, width - 48, 42);
     previewButton.setBounds (buttons.removeFromLeft (130));
     buttons.removeFromLeft (10);
     stopButton.setBounds (buttons.removeFromLeft (82));
