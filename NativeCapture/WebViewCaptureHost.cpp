@@ -5,6 +5,7 @@
 
 #include <cwchar>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -26,6 +27,7 @@ struct Host
     ComPtr<ICoreWebView2> webview;
     HANDLE captureProcess = nullptr;
     bool navigationHandled = false;
+    bool playbackRequestAttempted = false;
     bool comInitialized = false;
     HRESULT result = S_OK;
 
@@ -114,26 +116,11 @@ struct Host
                                             if (!navigationHandled)
                                             {
                                                 navigationHandled = true;
-                                                // Best-effort playback request for media elements exposed in the page DOM.
-                                                // Sites may still require a user gesture, login, or a supported player state.
-                                                const HRESULT scriptHr = webview->ExecuteScript(
-                                                    L"(()=>{const m=[...document.querySelectorAll('audio,video')];"
-                                                    L"m.forEach(x=>{x.muted=false;x.volume=1;const p=x.play();"
-                                                    L"if(p&&p.catch)p.catch(()=>{});});return m.length;})()",
-                                                    Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
-                                                        [this](HRESULT, LPCWSTR) -> HRESULT
-                                                        {
-                                                            result = launchCapture();
-                                                            if (FAILED(result))
-                                                                PostQuitMessage(1);
-                                                            return S_OK;
-                                                        }).Get());
-                                                if (FAILED(scriptHr))
-                                                {
-                                                    result = launchCapture();
-                                                    if (FAILED(result))
-                                                        PostQuitMessage(1);
-                                                }
+                                                // Start process-loopback first. Page playback is requested only
+                                                // after the capture helper reports that its audio client is running.
+                                                result = launchCapture();
+                                                if (FAILED(result))
+                                                    PostQuitMessage(1);
                                                 return S_OK;
                                             }
                                             return S_OK;
@@ -173,6 +160,27 @@ struct Host
         return S_OK;
     }
 
+    HRESULT requestPagePlayback()
+    {
+        if (!webview)
+            return E_POINTER;
+
+        playbackRequestAttempted = true;
+        // Best effort only: the browser autoplay policy is relaxed, but pages may
+        // still require a gesture, authentication, cookies, or provider-specific state.
+        return webview->ExecuteScript(
+            L"(()=>{const m=[...document.querySelectorAll('audio,video')];"
+            L"m.forEach(x=>{x.muted=false;x.volume=1;const p=x.play();"
+            L"if(p&&p.catch)p.catch(()=>{});});return m.length;})()",
+            Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+                [this](HRESULT scriptResult, LPCWSTR) -> HRESULT
+                {
+                    if (FAILED(scriptResult))
+                        writeStatus(statusPath, L"PLAYBACK_REQUEST_FAILED");
+                    return S_OK;
+                }).Get());
+    }
+
     int pump()
     {
         MSG message{};
@@ -192,6 +200,15 @@ struct Host
                 {
                     result = HRESULT_FROM_WIN32(ERROR_CANCELLED);
                     break;
+                }
+
+                if (captureProcess != nullptr && !playbackRequestAttempted)
+                {
+                    std::ifstream statusFile(std::filesystem::path(statusPath), std::ios::binary);
+                    std::string captureState;
+                    statusFile >> captureState;
+                    if (captureState == "CAPTURING")
+                        requestPagePlayback();
                 }
                 continue;
             }
