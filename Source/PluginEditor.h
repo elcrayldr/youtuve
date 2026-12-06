@@ -19,6 +19,7 @@ public:
 private:
     void timerCallback() override;
     void chooseAudioFile();
+    void fetchDirectAudioUrl();
     void exportAndDrag();
     void updateSelectionReadout();
     void setSelectionFromWaveform (int x);
@@ -26,6 +27,8 @@ private:
 
     SampleGrabberAudioProcessor& audioProcessor;
     juce::TextButton loadButton { "LOAD AUDIO" };
+    juce::TextButton fetchUrlButton { "FETCH AUDIO URL" };
+    juce::TextEditor urlInput;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
     juce::TextButton exportButton { "EXPORT + DRAG" };
