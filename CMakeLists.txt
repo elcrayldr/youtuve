@@ -89,4 +89,12 @@ if (WIN32)
         target_compile_options(CrayProcessCapture PRIVATE /W4 /permissive- /EHsc)
         target_compile_options(CrayWebCaptureHost PRIVATE /W4 /permissive- /EHsc)
     endif()
+
+    add_dependencies(CRAY_LDR_SAMPLE_GRABBER CrayProcessCapture CrayWebCaptureHost)
+    add_custom_command(TARGET CRAY_LDR_SAMPLE_GRABBER POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:CrayProcessCapture>" "$<TARGET_FILE_DIR:CRAY_LDR_SAMPLE_GRABBER>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:CrayWebCaptureHost>" "$<TARGET_FILE_DIR:CRAY_LDR_SAMPLE_GRABBER>"
+        VERBATIM)
 endif()
