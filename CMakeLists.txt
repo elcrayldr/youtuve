@@ -97,4 +97,18 @@ if (WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:CrayWebCaptureHost>" "$<TARGET_FILE_DIR:CRAY_LDR_SAMPLE_GRABBER>"
         VERBATIM)
+
+    # JUCE may copy the VST3 bundle to the system VST3 folder after linking.
+    # Place the helpers in that installed module directory as well.
+    get_target_property(CRAY_LDR_VST3_COPY_DIR CRAY_LDR_SAMPLE_GRABBER JUCE_PLUGIN_COPY_DIR)
+    if (CRAY_LDR_VST3_COPY_DIR)
+        add_custom_command(TARGET CRAY_LDR_SAMPLE_GRABBER POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:CrayProcessCapture>"
+                "$<GENEX_EVAL:${CRAY_LDR_VST3_COPY_DIR}>/CRAY LDR Sample Grabber.vst3/Contents/x86_64-win"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:CrayWebCaptureHost>"
+                "$<GENEX_EVAL:${CRAY_LDR_VST3_COPY_DIR}>/CRAY LDR Sample Grabber.vst3/Contents/x86_64-win"
+            VERBATIM)
+    endif()
 endif()
