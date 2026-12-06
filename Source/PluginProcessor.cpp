@@ -182,15 +182,13 @@ bool SampleGrabberAudioProcessor::exportSelection (const juce::File& destination
         return false;
 
     const auto safeBitDepth = bitDepth == 16 || bitDepth == 32 ? bitDepth : 24;
-    juce::AudioFormatWriterOptions options;
-    options = options.withSampleRate (source->sampleRate)
-                     .withNumChannels (channels)
-                     .withBitsPerSample (safeBitDepth);
-
-    auto writer = wav.createWriterFor (stream, options);
+    std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (
+        stream.get(), source->sampleRate, static_cast<unsigned int> (channels),
+        safeBitDepth, juce::StringPairArray(), 0));
     if (writer == nullptr)
         return false;
 
+    stream.release(); // Ownership transfers to the writer on successful creation.
     const auto success = writer->writeFromAudioSampleBuffer (rendered, 0, rendered.getNumSamples());
     writer.reset(); // Flush and close before the caller starts OS drag-and-drop.
     return success && destination.existsAsFile() && destination.getSize() > 44;
