@@ -28,6 +28,7 @@ struct Host
     HANDLE captureProcess = nullptr;
     bool navigationHandled = false;
     bool playbackRequestAttempted = false;
+    bool mediaEndSignaled = false;
     bool comInitialized = false;
     HRESULT result = S_OK;
 
@@ -101,6 +102,27 @@ struct Host
                                     return S_OK;
                                 }
 
+                                webview->add_WebMessageReceived(
+                                    Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                                        [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT
+                                        {
+                                            LPWSTR message = nullptr;
+                                            if (args != nullptr && SUCCEEDED(args->TryGetWebMessageAsString(&message))
+                                                && message != nullptr)
+                                            {
+                                                if (std::wcscmp(message, L"CRAY_MEDIA_ENDED") == 0
+                                                    && !mediaEndSignaled)
+                                                {
+                                                    mediaEndSignaled = true;
+                                                    std::ofstream stopFile(std::filesystem::path(stopPath), std::ios::binary);
+                                                    if (stopFile)
+                                                        stopFile << "stop";
+                                                }
+                                                CoTaskMemFree(message);
+                                            }
+                                            return S_OK;
+                                        }).Get(), nullptr);
+
                                 webview->add_NavigationCompleted(
                                     Callback<ICoreWebView2NavigationCompletedEventHandler>(
                                         [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT
@@ -170,8 +192,9 @@ struct Host
         // still require a gesture, authentication, cookies, or provider-specific state.
         return webview->ExecuteScript(
             L"(()=>{const m=[...document.querySelectorAll('audio,video')];"
-            L"m.forEach(x=>{x.muted=false;x.volume=1;const p=x.play();"
-            L"if(p&&p.catch)p.catch(()=>{});});return m.length;})()",
+            L"m.forEach(x=>{x.muted=false;x.volume=1;"
+            L"x.addEventListener('ended',()=>window.chrome.webview.postMessage('CRAY_MEDIA_ENDED'),{once:true});"
+            L"const p=x.play();if(p&&p.catch)p.catch(()=>{});});return m.length;})()",
             Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
                 [this](HRESULT scriptResult, LPCWSTR) -> HRESULT
                 {
