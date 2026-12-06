@@ -4,7 +4,10 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   (async () => {
     if (m.type === "START") await start(m.streamId);
     else if (m.type === "STOP") await stop();
-    else if (m.type === "GET_WAV") return { url: await getWavUrl() };
+    else if (m.type === "GET_WAV") {
+      reply({ ok: true, url: await getWavUrl() });
+      return;
+    }
     reply({ ok: true });
   })().catch(e => reply({ ok: false, error: e.message }));
   return true;
