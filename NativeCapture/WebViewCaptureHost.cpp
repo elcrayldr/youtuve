@@ -26,12 +26,25 @@ void writeHostStatus(const std::wstring& path, const char* status)
     }
 }
 
+void appendDiagnostic(const std::wstring& path, const std::string& message)
+{
+    if (path.empty()) return;
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"ab") == 0 && file != nullptr)
+    {
+        std::fwrite(message.data(), 1, message.size(), file);
+        std::fwrite("\\r\\n", 1, 2, file);
+        std::fclose(file);
+    }
+}
+
 struct Host
 {
     std::wstring url;
     std::wstring output;
     std::wstring stopPath;
     std::wstring statusPath;
+    std::wstring diagnosticPath;
     std::wstring userDataPath;
     DWORD seconds = 0;
     HWND window = nullptr;
@@ -125,8 +138,10 @@ struct Host
                                             if (args != nullptr && SUCCEEDED(args->TryGetWebMessageAsString(&message))
                                                 && message != nullptr)
                                             {
-                                                if (std::wcscmp(message, L"CRAY_MEDIA_ENDED") == 0
-                                                    && !mediaEndSignaled)
+                                                const std::wstring received(message);
+                                                appendDiagnostic(diagnosticPath,
+                                                    std::string(received.begin(), received.end()));
+                                                if (received == L"CRAY_MEDIA_ENDED" && !mediaEndSignaled)
                                                 {
                                                     mediaEndSignaled = true;
                                                     std::ofstream stopFile(std::filesystem::path(stopPath), std::ios::binary);
@@ -373,6 +388,8 @@ int wmain(int argc, wchar_t** argv)
     host.output = argv[2];
     host.stopPath = argv[4];
     host.statusPath = argv[5];
+    host.diagnosticPath = host.statusPath + L".webview.log";
+    DeleteFileW(host.diagnosticPath.c_str());
     wchar_t localAppData[MAX_PATH]{};
     const DWORD localAppDataLength = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH);
     if (localAppDataLength == 0 || localAppDataLength >= MAX_PATH)
