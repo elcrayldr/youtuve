@@ -500,9 +500,23 @@ void SampleGrabberAudioProcessorEditor::finishWebCapture()
     }
     else
     {
-        fileLabel.setText ("No decodable audio captured", juce::dontSendNotification);
+        const auto status = captureStatusFile.loadFileAsString().trim();
+        juce::String reason = "No decodable audio was captured.";
+        if (status == "WEBVIEW2_INIT_FAILED")
+            reason = "Microsoft Edge WebView2 Runtime could not be initialized. Install or repair the Evergreen Runtime.";
+        else if (status == "NAVIGATION_FAILED")
+            reason = "The page could not be loaded. Check the URL, network access, and any site restrictions.";
+        else if (status == "HELPER_MISSING")
+            reason = "The native capture helper is missing from the VST3 module folder. Reinstall the complete plugin package.";
+        else if (status == "CAPTURE_START_FAILED" || status == "ERROR")
+            reason = "Windows process-loopback capture could not start or failed while writing the WAV.";
+        else if (status == "NO_AUDIO")
+            reason = "The page loaded, but no non-silent audio was detected. The player may require interaction or may not expose capturable audio.";
+        else if (captureStopRequested)
+            reason = "Capture was stopped before valid audio was detected.";
+        fileLabel.setText ("CAPTURE FAILED", juce::dontSendNotification);
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
-            "The page may require playback interaction, authentication, or may not expose capturable audio. DRM is not bypassed.");
+            reason + " DRM and provider restrictions are not bypassed.");
     }
     captureStopFile.deleteFile();
     captureStatusFile.deleteFile();
