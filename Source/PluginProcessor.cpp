@@ -85,6 +85,26 @@ bool SampleGrabberAudioProcessor::loadAudioFile (const juce::File& file)
     loadedFilePath = file.getFullPathName();
     playbackPosition.store (0.0);
     previewEndPosition.store (static_cast<double> (sourceBuffer.getNumSamples()));
+
+    waveformCache.clear();
+    constexpr int cachePoints = 2048;
+    const auto total = sourceBuffer.getNumSamples();
+    waveformCache.ensureStorageAllocated (juce::jmin (cachePoints, total));
+    const auto points = juce::jmin (cachePoints, total);
+
+    for (int point = 0; point < points; ++point)
+    {
+        const auto start = static_cast<int> ((static_cast<int64_t> (point) * total) / points);
+        const auto end = juce::jmax (start + 1,
+            static_cast<int> ((static_cast<int64_t> (point + 1) * total) / points));
+        float peak = 0.0f;
+
+        for (int channel = 0; channel < sourceBuffer.getNumChannels(); ++channel)
+            for (int sample = start; sample < juce::jmin (end, total); ++sample)
+                peak = juce::jmax (peak, std::abs (sourceBuffer.getSample (channel, sample)));
+
+        waveformCache.add (peak);
+    }
     return true;
 }
 
@@ -156,23 +176,21 @@ juce::Array<float> SampleGrabberAudioProcessor::getWaveformPeaks (int numberOfPo
 {
     juce::Array<float> peaks;
     const juce::ScopedLock lock (sourceLock);
-    const auto total = sourceBuffer.getNumSamples();
-    if (total <= 0 || numberOfPoints <= 0)
+    if (waveformCache.isEmpty() || numberOfPoints <= 0)
         return peaks;
 
-    const auto points = juce::jmin (numberOfPoints, total);
+    const auto points = juce::jmin (numberOfPoints, waveformCache.size());
     peaks.ensureStorageAllocated (points);
 
     for (int point = 0; point < points; ++point)
     {
-        const auto start = static_cast<int> ((static_cast<int64_t> (point) * total) / points);
+        const auto start = static_cast<int> ((static_cast<int64_t> (point) * waveformCache.size()) / points);
         const auto end = juce::jmax (start + 1,
-            static_cast<int> ((static_cast<int64_t> (point + 1) * total) / points));
+            static_cast<int> ((static_cast<int64_t> (point + 1) * waveformCache.size()) / points));
         float peak = 0.0f;
 
-        for (int channel = 0; channel < sourceBuffer.getNumChannels(); ++channel)
-            for (int sample = start; sample < juce::jmin (end, total); ++sample)
-                peak = juce::jmax (peak, std::abs (sourceBuffer.getSample (channel, sample)));
+        for (int index = start; index < juce::jmin (end, waveformCache.size()); ++index)
+            peak = juce::jmax (peak, waveformCache.getReference (index));
 
         peaks.add (peak);
     }
@@ -218,6 +236,7 @@ void SampleGrabberAudioProcessor::setStateInformation (const void* data, int siz
         const juce::ScopedLock lock (sourceLock);
         loadedFilePath = path;
         sourceBuffer.setSize (0, 0);
+        waveformCache.clear();
         previewing.store (false);
     }
 }
