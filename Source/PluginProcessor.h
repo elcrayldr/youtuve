@@ -44,7 +44,8 @@ private:
     juce::AudioBuffer<float> sourceBuffer;
     juce::String loadedFileName;
     double sourceSampleRate = 44100.0;
-    std::atomic<int64_t> playbackPosition { 0 };
+    double hostSampleRate = 44100.0;
+    std::atomic<double> playbackPosition { 0.0 };
     std::atomic<bool> previewing { false };
     juce::CriticalSection sourceLock;
 
