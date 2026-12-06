@@ -35,6 +35,9 @@ public:
                           int bitDepth = 24, bool forceMono = false);
     void startPreview (double start01, double end01);
     void stopPreview();
+    void setSelection (double start01, double end01) noexcept;
+    double getSelectionStart() const noexcept { return selectionStart.load (std::memory_order_relaxed); }
+    double getSelectionEnd() const noexcept { return selectionEnd.load (std::memory_order_relaxed); }
 
     bool isPreviewing() const noexcept { return previewing.load (std::memory_order_relaxed); }
     bool hasSourceAudio() const;
@@ -60,6 +63,8 @@ private:
     std::atomic<double> playbackPosition { 0.0 };
     std::atomic<double> previewEndPosition { 0.0 };
     std::atomic<bool> previewing { false };
+    std::atomic<double> selectionStart { 0.0 };
+    std::atomic<double> selectionEnd { 1.0 };
     double hostSampleRate = 44100.0;
 
     std::shared_ptr<const SourceData> getSourceSnapshot() const noexcept;
