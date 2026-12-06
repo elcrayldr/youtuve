@@ -32,8 +32,8 @@ private:
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
     juce::TextButton exportButton { "DRAG TO DAW" };
-    juce::ToggleButton snapButton { "ZERO-CROSS SNAP" };
-    juce::ToggleButton monoButton { "MONO EXPORT" };
+    juce::ToggleButton snapButton { "SNAP ZERO" };
+    juce::ToggleButton monoButton { "MONO" };
     juce::ComboBox bitDepthBox;
     juce::Slider startSlider;
     juce::Slider endSlider;
