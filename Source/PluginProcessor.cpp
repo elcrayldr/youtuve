@@ -375,6 +375,11 @@ void SampleGrabberAudioProcessor::setStateInformation (const void* data, int siz
     }
 }
 
+juce::AudioProcessorEditor* SampleGrabberAudioProcessor::createEditor()
+{
+    return new SampleGrabberAudioProcessorEditor (*this);
+}
+
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new SampleGrabberAudioProcessor();
