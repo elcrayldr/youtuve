@@ -3,7 +3,6 @@
 #include <audioclientactivationparams.h>
 #include <mmdeviceapi.h>
 #include <propidl.h>
-#include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
@@ -313,15 +312,6 @@ public:
             else if (!writeWaveHeader(output, 0))
                 hr = HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
         }
-
-        appendAudioDiagnostic(statusPath, L"INITIALIZE_AUDIOCLIENT " + hexHr(hr));
-        if (SUCCEEDED(hr))
-            hr = audioClient->SetEventHandle(sampleEvent);
-        appendAudioDiagnostic(statusPath, L"SET_EVENT_HANDLE " + hexHr(hr));
-
-        if (SUCCEEDED(hr))
-            hr = audioClient->GetService(IID_PPV_ARGS(&captureClient));
-        appendAudioDiagnostic(statusPath, L"GET_CAPTURE_SERVICE " + hexHr(hr));
 
         if (SUCCEEDED(hr))
             hr = audioClient->Start();
