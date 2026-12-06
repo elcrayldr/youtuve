@@ -34,8 +34,10 @@ struct Host
             return com;
         comInitialized = true;
 
+        // WebView2 needs a real HWND. Keep it as an unshown top-level popup
+        // rather than a message-only HWND, which is not a reliable controller parent.
         window = CreateWindowExW(0, L"STATIC", L"CRAY LDR hidden capture host",
-                                 0, 0, 0, 1, 1, HWND_MESSAGE, nullptr,
+                                 WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
                                  GetModuleHandleW(nullptr), nullptr);
         if (window == nullptr)
             return HRESULT_FROM_WIN32(GetLastError());
