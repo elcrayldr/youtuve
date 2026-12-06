@@ -22,6 +22,10 @@ jobs:
         run: cmake -S . -B build-native -A x64 -DCMAKE_BUILD_TYPE=Release
       - name: Build native capture and WebView2 host
         run: cmake --build build-native --config Release --target CrayProcessCapture CrayWebCaptureHost --parallel 2
+      - name: End-to-end hidden WebView2 and process-loopback test
+        shell: pwsh
+        run: |
+          ./NativeCapture/EndToEndSmokeTest.ps1 -HostExe "build-native/Release/CrayWebCaptureHost.exe" -CaptureExe "build-native/Release/CrayProcessCapture.exe"
       - name: Upload native capture tools
         uses: actions/upload-artifact@v4
         with:
