@@ -377,7 +377,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
 {
     const auto path = audioProcessor.getLoadedFilePath();
     const auto name = audioProcessor.getLoadedFileName();
-    if (! captureInProgress)
+    if (! captureInProgress && ! captureFailed)
     {
         if (name.isNotEmpty() && ! juce::File (path).existsAsFile())
             fileLabel.setText ("MISSING: " + name + "  —  LOAD AUDIO TO RELINK", juce::dontSendNotification);
@@ -445,13 +445,18 @@ bool SampleGrabberAudioProcessorEditor::startWebCapture (const juce::String& add
     const auto hostExe = moduleDir.getChildFile ("CrayWebCaptureHost.exe");
     if (! hostExe.existsAsFile())
     {
+        captureFailed = true;
         fileLabel.setText ("Capture helper missing beside VST3 module", juce::dontSendNotification);
         return false;
     }
     const auto downloads = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
         .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Downloads");
     if (downloads.createDirectory().failed())
+    {
+        captureFailed = true;
+        fileLabel.setText ("Capture download folder could not be created", juce::dontSendNotification);
         return false;
+    }
     const auto unique = juce::String (juce::Time::getMillisecondCounter()) + "_"
                       + juce::String (juce::Random::getSystemRandom().nextInt());
     captureOutputFile = downloads.getChildFile ("capture_" + unique + ".wav");
@@ -464,11 +469,13 @@ bool SampleGrabberAudioProcessorEditor::startWebCapture (const juce::String& add
                              "3600", captureStopFile.getFullPathName(), captureStatusFile.getFullPathName() };
     if (! webCaptureProcess.start (args))
     {
+        captureFailed = true;
         fileLabel.setText ("Could not start hidden WebView2 host", juce::dontSendNotification);
         return false;
     }
     captureInProgress = true;
     captureStopRequested = false;
+    captureFailed = false;
     fetchUrlButton.setEnabled (false);
     fileLabel.setText ("Opening page / waiting for audio...", juce::dontSendNotification);
     return true;
@@ -501,11 +508,13 @@ void SampleGrabberAudioProcessorEditor::finishWebCapture()
         endSlider.setValue (1.0, juce::dontSendNotification);
         audioProcessor.setSelection (0.0, 1.0);
         updateSelectionReadout();
+        captureFailed = false;
         fileLabel.setText (audioProcessor.getLoadedFileName(), juce::dontSendNotification);
         repaint();
     }
     else
     {
+        captureFailed = true;
         const auto status = captureStatusFile.loadFileAsString().trim();
         juce::String reason = "No decodable audio was captured.";
         if (status == "WEBVIEW2_INIT_FAILED")
