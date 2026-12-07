@@ -6,6 +6,119 @@
 
 namespace
 {
+juce::Image createChalkboardTexture()
+{
+    constexpr int textureSize = 512;
+    juce::Image texture (juce::Image::RGB, textureSize, textureSize, true);
+    juce::Random random (0x4c445243);
+    for (int y = 0; y < textureSize; ++y)
+        for (int x = 0; x < textureSize; ++x)
+        {
+            const auto grain = random.nextInt (31) - 15;
+            const auto broad = static_cast<int> (7.0 * std::sin (x * 0.031) + 5.0 * std::sin (y * 0.047));
+            const auto edge = juce::jlimit (0, 15, (juce::jmin (x, y, textureSize - 1 - x, textureSize - 1 - y)) / 18);
+            texture.setPixelAt (x, y, juce::Colour::fromRGB (
+                static_cast<juce::uint8> (juce::jlimit (0, 255, 31 + grain + broad - edge)),
+                static_cast<juce::uint8> (juce::jlimit (0, 255, 59 + grain + broad - edge)),
+                static_cast<juce::uint8> (juce::jlimit (0, 255, 42 + grain + broad - edge))));
+        }
+    return texture;
+}
+
+class ChalkLookAndFeel final : public juce::LookAndFeel_V4
+{
+public:
+    ChalkLookAndFeel()
+    {
+        setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (39, 68, 49));
+        setColour (juce::TextButton::buttonOnColourId, juce::Colour::fromRGB (67, 94, 62));
+        setColour (juce::TextButton::textColourOffId, juce::Colour::fromRGB (246, 242, 222));
+        setColour (juce::TextButton::textColourOnId, juce::Colour::fromRGB (255, 252, 235));
+        setColour (juce::ComboBox::backgroundColourId, juce::Colour::fromRGB (25, 48, 34));
+        setColour (juce::ComboBox::textColourId, juce::Colour::fromRGB (246, 242, 222));
+        setColour (juce::ComboBox::outlineColourId, juce::Colour::fromRGB (218, 218, 194).withAlpha (0.72f));
+        setColour (juce::ToggleButton::textColourId, juce::Colour::fromRGB (246, 242, 222));
+    }
+
+    void drawButtonBackground (juce::Graphics& g, juce::Button& button,
+                               const juce::Colour& background, bool highlighted, bool down) override
+    {
+        auto area = button.getLocalBounds().toFloat().reduced (1.5f);
+        auto fill = background;
+        if (! button.isEnabled()) fill = fill.withAlpha (0.35f);
+        else if (down) fill = fill.brighter (0.22f);
+        else if (highlighted) fill = fill.brighter (0.12f);
+
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.fillRoundedRectangle (area.translated (0.0f, 2.0f), 4.0f);
+        g.setColour (fill);
+        g.fillRoundedRectangle (area, 4.0f);
+        g.setColour (juce::Colour::fromRGB (238, 235, 211).withAlpha (button.isEnabled() ? 0.82f : 0.28f));
+        g.drawRoundedRectangle (area.reduced (0.7f), 4.0f, 1.15f);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.drawLine (area.getX() + 5.0f, area.getY() + 2.0f,
+                    area.getRight() - 5.0f, area.getY() + 2.0f, 0.7f);
+    }
+
+    void drawButtonText (juce::Graphics& g, juce::TextButton& button,
+                         bool highlighted, bool down) override
+    {
+        juce::ignoreUnused (highlighted, down);
+        g.setColour (button.findColour (button.getToggleState()
+            ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId)
+            .withAlpha (button.isEnabled() ? 1.0f : 0.42f));
+        g.setFont (juce::FontOptions (12.5f, juce::Font::bold).withName ("Segoe Print"));
+        g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (5, 2),
+                          juce::Justification::centred, 1);
+    }
+
+    void drawComboBox (juce::Graphics& g, int width, int height, bool isButtonDown,
+                       int buttonX, int buttonY, int buttonW, int buttonH,
+                       juce::ComboBox& box) override
+    {
+        juce::ignoreUnused (isButtonDown, buttonX, buttonY, buttonW, buttonH);
+        auto area = juce::Rectangle<float> (0.8f, 0.8f, static_cast<float> (width) - 1.6f,
+                                            static_cast<float> (height) - 1.6f);
+        g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
+        g.fillRoundedRectangle (area, 3.5f);
+        g.setColour (box.findColour (juce::ComboBox::outlineColourId));
+        g.drawRoundedRectangle (area, 3.5f, 1.0f);
+        juce::Path arrow;
+        const auto cx = static_cast<float> (width) - 15.0f;
+        const auto cy = static_cast<float> (height) * 0.5f;
+        arrow.startNewSubPath (cx - 4.0f, cy - 2.0f);
+        arrow.lineTo (cx, cy + 2.0f);
+        arrow.lineTo (cx + 4.0f, cy - 2.0f);
+        g.strokePath (arrow, juce::PathStrokeType (1.5f));
+    }
+
+    void drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
+                           bool highlighted, bool down) override
+    {
+        juce::ignoreUnused (highlighted, down);
+        const auto box = juce::Rectangle<float> (1.0f, 6.0f, 17.0f, 17.0f);
+        g.setColour (juce::Colour::fromRGB (20, 39, 28));
+        g.fillRoundedRectangle (box, 2.0f);
+        g.setColour (juce::Colour::fromRGB (236, 232, 209).withAlpha (0.85f));
+        g.drawRoundedRectangle (box, 2.0f, 1.0f);
+        if (button.getToggleState())
+        {
+            juce::Path tick;
+            tick.startNewSubPath (4.0f, 14.0f);
+            tick.lineTo (8.0f, 18.0f);
+            tick.lineTo (15.0f, 10.0f);
+            g.strokePath (tick, juce::PathStrokeType (2.0f));
+        }
+        g.setColour (button.findColour (juce::ToggleButton::textColourId));
+        g.setFont (juce::FontOptions (12.0f).withName ("Segoe Print"));
+        g.drawFittedText (button.getButtonText(), 25, 2, button.getWidth() - 27,
+                          button.getHeight() - 4, juce::Justification::centredLeft, 1);
+    }
+};
+
+ChalkLookAndFeel chalkLookAndFeel;
+const juce::Image chalkboardTexture = createChalkboardTexture();
+
 #if JUCE_WINDOWS
 juce::File getSampleGrabberModuleDirectory()
 {
@@ -136,6 +249,15 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         slider->setColour (juce::Slider::textBoxOutlineColourId, chalk.withAlpha (0.7f));
     }
 
+    for (auto* button : buttons)
+        button->setLookAndFeel (&chalkLookAndFeel);
+    for (auto* combo : { &downloadFormatBox, &bitDepthBox })
+        combo->setLookAndFeel (&chalkLookAndFeel);
+    for (auto* toggle : { &snapButton, &monoButton })
+        toggle->setLookAndFeel (&chalkLookAndFeel);
+    for (auto* slider : { &startSlider, &endSlider })
+        slider->setLookAndFeel (&chalkLookAndFeel);
+
     startSlider.onValueChange = [this]
     {
         if (startSlider.getValue() >= endSlider.getValue())
@@ -213,8 +335,19 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     auto boardBounds = bounds.reduced (21.0f);
     g.setColour (board.darker (0.35f));
     g.fillRoundedRectangle (boardBounds, 5.0f);
-    g.setColour (board);
-    g.fillRoundedRectangle (boardBounds.reduced (3.0f), 4.0f);
+    auto texturedArea = boardBounds.reduced (3.0f);
+    g.saveState();
+    juce::Path boardClip;
+    boardClip.addRoundedRectangle (texturedArea, 4.0f);
+    g.reduceClipRegion (boardClip);
+    g.setOpacity (0.96f);
+    g.drawImage (chalkboardTexture, texturedArea.toFloat());
+    g.setOpacity (1.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour::fromRGB (8, 18, 12).withAlpha (0.30f),
+        texturedArea.getX(), texturedArea.getY(), juce::Colour::fromRGB (8, 18, 12).withAlpha (0.02f),
+        texturedArea.getRight(), texturedArea.getCentreY(), false));
+    g.fillRect (texturedArea);
+    g.restoreState();
     juce::Random dust (0x51a1c0);
     for (int i = 0; i < 1250; ++i)
     {
@@ -276,14 +409,20 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
             const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (x));
             const auto height = juce::jmax (1.0f, peak * static_cast<float> (wave.getHeight()) * 0.44f);
             const auto px = wave.getX() + x;
-            g.setColour (chalk.withAlpha (0.83f));
-            g.drawVerticalLine (px, static_cast<float> (mid) - height,
-                                static_cast<float> (mid) + height);
-            if (x % 3 == 0)
+            const auto top = static_cast<float> (mid) - height;
+            const auto bottom = static_cast<float> (mid) + height;
+            const auto wobble = (waveformDust.nextFloat() - 0.5f) * 0.8f;
+            g.setColour (chalk.withAlpha (0.22f));
+            g.drawLine (static_cast<float> (px) - 0.45f, top - 0.6f,
+                        static_cast<float> (px) - 0.45f, bottom + 0.6f, 2.0f);
+            g.setColour (chalk.withAlpha (0.88f));
+            g.drawLine (static_cast<float> (px) + wobble, top,
+                        static_cast<float> (px) + wobble * 0.35f, bottom, 1.0f);
+            if (x % 4 == 0)
             {
-                g.setColour (chalk.withAlpha (0.20f));
-                g.fillEllipse (static_cast<float> (px) + waveformDust.nextFloat(),
-                               static_cast<float> (mid) - height - 1.0f, 1.0f, 1.0f);
+                g.setColour (chalk.withAlpha (0.24f));
+                g.fillEllipse (static_cast<float> (px) + waveformDust.nextFloat() * 2.0f - 1.0f,
+                               top - 1.2f, 0.8f, 0.8f);
             }
         }
 
@@ -401,6 +540,18 @@ void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 
 SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
 {
+    for (auto* component : { static_cast<juce::Component*> (&loadButton),
+                             static_cast<juce::Component*> (&fetchUrlButton),
+                             static_cast<juce::Component*> (&previewButton),
+                             static_cast<juce::Component*> (&stopButton),
+                             static_cast<juce::Component*> (&exportButton),
+                             static_cast<juce::Component*> (&downloadFormatBox),
+                             static_cast<juce::Component*> (&bitDepthBox),
+                             static_cast<juce::Component*> (&snapButton),
+                             static_cast<juce::Component*> (&monoButton),
+                             static_cast<juce::Component*> (&startSlider),
+                             static_cast<juce::Component*> (&endSlider) })
+        component->setLookAndFeel (nullptr);
     if (downloadInProgress && downloadProcess.isRunning())
     {
         downloadProcess.kill();
