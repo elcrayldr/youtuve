@@ -26,8 +26,8 @@ juce::File findSampleGrabberTool (const juce::String& executableName)
     const auto moduleDir = getSampleGrabberModuleDirectory();
     const auto appDataTools = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
         .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Tools");
-    const auto localTools = juce::File::getSpecialLocation (juce::File::userLocalApplicationDataDirectory)
-        .getChildFile ("Microsoft").getChildFile ("WinGet").getChildFile ("Links");
+    const auto localTools = juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+        .getChildFile ("AppData").getChildFile ("Local").getChildFile ("Microsoft").getChildFile ("WinGet").getChildFile ("Links");
     const juce::File candidates[] = {
         moduleDir.getChildFile (executableName),
         appDataTools.getChildFile (executableName),
@@ -120,6 +120,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     }
     for (auto* toggle : { &snapButton, &monoButton })
         toggle->setColour (juce::ToggleButton::textColourId, chalk);
+    downloadFormatBox.setColour (juce::ComboBox::backgroundColourId, board);
+    downloadFormatBox.setColour (juce::ComboBox::textColourId, chalk);
+    downloadFormatBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
     bitDepthBox.setColour (juce::ComboBox::backgroundColourId, board);
     bitDepthBox.setColour (juce::ComboBox::textColourId, chalk);
     bitDepthBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
