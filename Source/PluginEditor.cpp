@@ -41,33 +41,47 @@ public:
     }
 
     void drawButtonBackground (juce::Graphics& g, juce::Button& button,
-                               const juce::Colour& background, bool highlighted, bool down) override
+                               const juce::Colour&, bool highlighted, bool down) override
     {
-        auto area = button.getLocalBounds().toFloat().reduced (1.5f);
-        auto fill = background;
-        if (! button.isEnabled()) fill = fill.withAlpha (0.35f);
-        else if (down) fill = fill.brighter (0.22f);
-        else if (highlighted) fill = fill.brighter (0.12f);
+        const auto area = button.getLocalBounds().toFloat().reduced (2.0f);
+        const auto enabled = button.isEnabled();
+        const auto active = button.getToggleState();
 
-        g.setColour (juce::Colours::black.withAlpha (0.22f));
-        g.fillRoundedRectangle (area.translated (0.0f, 2.0f), 4.0f);
-        g.setColour (fill);
-        g.fillRoundedRectangle (area, 4.0f);
-        g.setColour (juce::Colour::fromRGB (238, 235, 211).withAlpha (button.isEnabled() ? 0.82f : 0.28f));
-        g.drawRoundedRectangle (area.reduced (0.7f), 4.0f, 1.15f);
-        g.setColour (juce::Colours::white.withAlpha (0.10f));
-        g.drawLine (area.getX() + 5.0f, area.getY() + 2.0f,
-                    area.getRight() - 5.0f, area.getY() + 2.0f, 0.7f);
+        if (down)
+        {
+            g.setColour (juce::Colour::fromRGB (12, 27, 19).withAlpha (0.72f));
+            g.fillRoundedRectangle (area, 2.0f);
+        }
+        else if (highlighted)
+        {
+            g.setColour (juce::Colour::fromRGB (145, 167, 123).withAlpha (0.10f));
+            g.fillRoundedRectangle (area, 2.0f);
+        }
+
+        const auto chalk = active ? juce::Colour::fromRGB (166, 197, 140)
+                                  : juce::Colour::fromRGB (237, 233, 213);
+        juce::Path outline;
+        outline.startNewSubPath (area.getX() + 2.0f, area.getY() + 1.5f);
+        outline.lineTo (area.getRight() - 2.0f, area.getY() + 1.0f);
+        outline.lineTo (area.getRight() - 0.8f, area.getCentreY() - 1.0f);
+        outline.lineTo (area.getRight() - 1.8f, area.getBottom() - 1.5f);
+        outline.lineTo (area.getX() + 1.0f, area.getBottom() - 0.8f);
+        outline.closeSubPath();
+
+        g.setColour (chalk.withAlpha (enabled ? 0.82f : 0.25f));
+        g.strokePath (outline, juce::PathStrokeType (1.15f));
+        g.setColour (chalk.withAlpha (enabled ? 0.18f : 0.07f));
+        g.strokePath (outline, juce::PathStrokeType (2.8f));
     }
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button,
                          bool highlighted, bool down) override
     {
         juce::ignoreUnused (highlighted, down);
-        g.setColour (button.findColour (button.getToggleState()
-            ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId)
-            .withAlpha (button.isEnabled() ? 1.0f : 0.42f));
-        g.setFont (juce::FontOptions (12.5f, juce::Font::bold).withName ("Segoe Print"));
+        const auto textColour = button.findColour (button.getToggleState()
+            ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
+        g.setColour (textColour.withAlpha (button.isEnabled() ? 1.0f : 0.38f));
+        g.setFont (juce::FontOptions (13.0f, juce::Font::bold).withName ("Kalam"));
         g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (5, 2),
                           juce::Justification::centred, 1);
     }
@@ -110,7 +124,7 @@ public:
             g.strokePath (tick, juce::PathStrokeType (2.0f));
         }
         g.setColour (button.findColour (juce::ToggleButton::textColourId));
-        g.setFont (juce::FontOptions (12.0f).withName ("Segoe Print"));
+        g.setFont (juce::FontOptions (12.0f).withName ("Kalam"));
         g.drawFittedText (button.getButtonText(), 25, 2, button.getWidth() - 27,
                           button.getHeight() - 4, juce::Justification::centredLeft, 1);
     }
@@ -181,10 +195,10 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
     urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (230, 226, 204));
     urlInput.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour::fromRGB (255, 249, 224));
-    urlInput.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
+    urlInput.setFont (juce::FontOptions (13.0f).withName ("Kalam"));
     fileLabel.setText ("No audio loaded", juce::dontSendNotification);
     fileLabel.setColour (juce::Label::textColourId, juce::Colour::fromRGB (245, 241, 220));
-    fileLabel.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
+    fileLabel.setFont (juce::FontOptions (13.0f).withName ("Kalam"));
     fileLabel.setJustificationType (juce::Justification::centredLeft);
 
     for (auto* slider : { &startSlider, &endSlider })
@@ -204,12 +218,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     {
         addAndMakeVisible (*label);
         label->setColour (juce::Label::textColourId, juce::Colour::fromRGB (235, 231, 210));
-        label->setFont (juce::FontOptions (12.0f).withName ("Segoe Print"));
+        label->setFont (juce::FontOptions (12.0f).withName ("Kalam"));
     }
     startLabel.setText ("START", juce::dontSendNotification);
     endLabel.setText ("END", juce::dontSendNotification);
     selectionInfo.setJustificationType (juce::Justification::centredRight);
-    selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Segoe Print"));
+    selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Kalam"));
 
     addAndMakeVisible (snapButton);
     addAndMakeVisible (monoButton);
@@ -315,55 +329,47 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.fillAll (juce::Colour::fromRGB (17, 19, 17));
 
-    // Layered, worn timber frame.
-    g.setColour (juce::Colour::fromRGB (75, 43, 25));
-    g.fillRoundedRectangle (bounds.reduced (5.0f), 13.0f);
-    g.setColour (juce::Colour::fromRGB (137, 91, 52));
-    g.drawRoundedRectangle (bounds.reduced (7.0f), 11.0f, 5.0f);
-    g.setColour (juce::Colour::fromRGB (184, 137, 82).withAlpha (0.72f));
-    g.drawRoundedRectangle (bounds.reduced (13.0f), 8.0f, 1.5f);
-    juce::Random woodNoise (0x4c4452);
-    for (int i = 0; i < 34; ++i)
-    {
-        const auto x = 15.0f + woodNoise.nextFloat() * (getWidth() - 30.0f);
-        const auto y = (i % 2 == 0 ? 10.0f : getHeight() - 10.0f) + woodNoise.nextFloat() * 5.0f;
-        g.setColour (juce::Colour::fromRGB (35, 22, 14).withAlpha (0.18f));
-        g.drawLine (x, y, x + 12.0f + woodNoise.nextFloat() * 45.0f, y + 0.7f, 1.0f);
-    }
-
-    // Chalkboard surface and subtle deterministic chalk dust.
-    auto boardBounds = bounds.reduced (21.0f);
-    g.setColour (board.darker (0.35f));
+    // Full chalkboard canvas with a restrained, physical frame.
+    auto boardBounds = bounds.reduced (13.0f);
+    g.setColour (juce::Colour::fromRGB (8, 15, 11));
+    g.fillRect (bounds);
+    g.setColour (juce::Colour::fromRGB (43, 62, 47));
     g.fillRoundedRectangle (boardBounds, 5.0f);
-    auto texturedArea = boardBounds.reduced (3.0f);
+    g.setColour (juce::Colour::fromRGB (108, 126, 91).withAlpha (0.72f));
+    g.drawRoundedRectangle (boardBounds.reduced (1.5f), 4.0f, 1.4f);
+    g.setColour (juce::Colour::fromRGB (8, 18, 12).withAlpha (0.72f));
+    g.fillRoundedRectangle (boardBounds.reduced (7.0f), 2.0f);
+
+    auto texturedArea = boardBounds.reduced (9.0f);
     {
         juce::Graphics::ScopedSaveState savedState (g);
         juce::Path boardClip;
-        boardClip.addRoundedRectangle (texturedArea.toFloat(), 4.0f);
+        boardClip.addRoundedRectangle (texturedArea.toFloat(), 2.0f);
         g.reduceClipRegion (boardClip);
-        g.setOpacity (0.96f);
         g.drawImage (chalkboardTexture, texturedArea.toFloat());
-        g.setOpacity (1.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour::fromRGB (8, 18, 12).withAlpha (0.30f),
+        g.setGradientFill (juce::ColourGradient (
+            juce::Colour::fromRGB (5, 13, 8).withAlpha (0.34f),
             static_cast<float> (texturedArea.getX()), static_cast<float> (texturedArea.getY()),
-            juce::Colour::fromRGB (8, 18, 12).withAlpha (0.02f),
+            juce::Colour::fromRGB (5, 13, 8).withAlpha (0.02f),
             static_cast<float> (texturedArea.getRight()), static_cast<float> (texturedArea.getCentreY()), false));
         g.fillRect (texturedArea);
     }
+
+    // Fixed-seed chalk dust: stable across repaints and inexpensive to render.
     juce::Random dust (0x51a1c0);
-    for (int i = 0; i < 1250; ++i)
+    for (int i = 0; i < 950; ++i)
     {
-        const auto x = boardBounds.getX() + 8.0f + dust.nextFloat() * (boardBounds.getWidth() - 16.0f);
-        const auto y = boardBounds.getY() + 8.0f + dust.nextFloat() * (boardBounds.getHeight() - 16.0f);
-        const auto radius = 0.25f + dust.nextFloat() * 0.85f;
-        g.setColour (chalk.withAlpha (0.025f + dust.nextFloat() * 0.055f));
+        const auto x = texturedArea.getX() + 5.0f + dust.nextFloat() * (texturedArea.getWidth() - 10.0f);
+        const auto y = texturedArea.getY() + 5.0f + dust.nextFloat() * (texturedArea.getHeight() - 10.0f);
+        const auto radius = 0.25f + dust.nextFloat() * 0.75f;
+        g.setColour (chalk.withAlpha (0.018f + dust.nextFloat() * 0.045f));
         g.fillEllipse (x, y, radius, radius);
     }
 
     g.setColour (chalk.withAlpha (0.92f));
-    g.setFont (juce::FontOptions (31.0f, juce::Font::bold).withName ("Segoe Print"));
+    g.setFont (juce::FontOptions (34.0f, juce::Font::bold).withName ("Cabin Sketch"));
     g.drawText ("CRAY LDR", 35, 27, 330, 43, juce::Justification::left);
-    g.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
+    g.setFont (juce::FontOptions (13.0f).withName ("Kalam"));
     g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 39, 72, 550, 23,
                 juce::Justification::left);
     g.setColour (downloadInProgress ? juce::Colour::fromRGB (112, 205, 124) : chalk.withAlpha (0.25f));
@@ -439,13 +445,13 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     else
     {
         g.setColour (chalk.withAlpha (0.76f));
-        g.setFont (juce::FontOptions (14.0f).withName ("Segoe Print"));
+        g.setFont (juce::FontOptions (14.0f).withName ("Kalam"));
         g.drawText ("OPEN AUDIO  •  WAV / AIFF / FLAC / OGG",
                     wave, juce::Justification::centred);
     }
 
     g.setColour (chalk.withAlpha (0.55f));
-    g.setFont (juce::FontOptions (10.0f).withName ("Segoe Print"));
+    g.setFont (juce::FontOptions (10.0f).withName ("Kalam"));
     g.drawText ("IN / OUT  •  PREVIEW  •  WAV EXPORT",
                 35, getHeight() - 38, getWidth() - 70, 18, juce::Justification::centred);
 }
