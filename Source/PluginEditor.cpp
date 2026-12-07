@@ -1,8 +1,5 @@
 #include "PluginEditor.h"
 #include <cmath>
-#include <array>
-#include <thread>
-#include <cstring>
 #if JUCE_WINDOWS
  #include <Windows.h>
 #endif
@@ -22,6 +19,30 @@ juce::File getSampleGrabberModuleDirectory()
     return length > 0 && length < MAX_PATH ? juce::File (juce::String (path)).getParentDirectory() : juce::File();
 }
 #endif
+
+juce::File findSampleGrabberTool (const juce::String& executableName)
+{
+#if JUCE_WINDOWS
+    const auto moduleDir = getSampleGrabberModuleDirectory();
+    const auto appDataTools = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Tools");
+    const auto localTools = juce::File::getSpecialLocation (juce::File::userLocalApplicationDataDirectory)
+        .getChildFile ("Microsoft").getChildFile ("WinGet").getChildFile ("Links");
+    const juce::File candidates[] = {
+        moduleDir.getChildFile (executableName),
+        appDataTools.getChildFile (executableName),
+        localTools.getChildFile (executableName)
+    };
+    for (const auto& candidate : candidates)
+        if (candidate.existsAsFile())
+            return candidate;
+    wchar_t resolved[MAX_PATH] {};
+    if (SearchPathW (nullptr, executableName.toWideCharPointer(), nullptr,
+                     MAX_PATH, resolved, nullptr) > 0)
+        return juce::File (juce::String (resolved));
+#endif
+    return {};
+}
 }
 
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
@@ -37,6 +58,11 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
     addAndMakeVisible (fileLabel);
     addAndMakeVisible (urlInput);
+    addAndMakeVisible (downloadFormatBox);
+    downloadFormatBox.addItem ("WAV", 1);
+    downloadFormatBox.addItem ("MP3", 2);
+    downloadFormatBox.setSelectedId (1, juce::dontSendNotification);
+    downloadFormatBox.setTooltip ("Download and convert audio to WAV or MP3 using yt-dlp and FFmpeg.");
     urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DE AUDIO O PÁGINA", juce::Colour::fromRGB (190, 196, 177));
     urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (24, 47, 34));
     urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
@@ -132,7 +158,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
     stopButton.onClick = [this]
     {
-        if (captureInProgress) requestCaptureStop();
+        if (downloadInProgress)
+        {
+            downloadCancelRequested = true;
+            downloadProcess.kill();
+            fileLabel.setText ("Cancelling download...", juce::dontSendNotification);
+        }
         else audioProcessor.stopPreview();
     };
     exportButton.onClick = [this]
@@ -197,7 +228,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (13.0f).withName ("Segoe Print"));
     g.drawText ("SAMPLE GRABBER  /  AUDIO REGION WORKSTATION", 39, 72, 550, 23,
                 juce::Justification::left);
-    g.setColour (captureAudioDetected ? juce::Colour::fromRGB (112, 205, 124) : chalk.withAlpha (0.25f));
+    g.setColour (downloadInProgress ? juce::Colour::fromRGB (112, 205, 124) : chalk.withAlpha (0.25f));
     g.fillEllipse (static_cast<float> (getWidth() - 57), 49.0f, 9.0f, 9.0f);
 
     // Hand-drawn chalk underline and small dust flecks around the title.
@@ -288,7 +319,8 @@ void SampleGrabberAudioProcessorEditor::resized()
     loadButton.setBounds (36, 105, 118, 30);
     fileLabel.setBounds (166, 105, contentWidth - 130, 30);
 
-    urlInput.setBounds (36, 145, width - 214, 38);
+    urlInput.setBounds (36, 145, width - 300, 38);
+    downloadFormatBox.setBounds (width - 254, 145, 78, 38);
     fetchUrlButton.setBounds (width - 166, 145, 130, 38);
 
     // IN / OUT are dragged directly on the waveform; legacy sliders are hidden.
@@ -366,48 +398,46 @@ void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 
 SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
 {
-    if (captureInProgress)
+    if (downloadInProgress && downloadProcess.isRunning())
     {
-        requestCaptureStop();
-        if (! webCaptureProcess.waitForProcessToFinish (6000))
-        {
-            // The helper host owns a kill-on-close job for its capture child.
-            // If shutdown stalls, killing the host also terminates that child.
-            webCaptureProcess.kill();
-            webCaptureProcess.waitForProcessToFinish (1000);
-        }
+        downloadProcess.kill();
+        downloadProcess.waitForProcessToFinish (2000);
     }
 }
 
 void SampleGrabberAudioProcessorEditor::timerCallback()
 {
-    const auto path = audioProcessor.getLoadedFilePath();
-    const auto name = audioProcessor.getLoadedFileName();
-    if (! captureInProgress && ! captureFailed)
+    if (downloadInProgress)
     {
-        if (name.isNotEmpty() && ! juce::File (path).existsAsFile())
-            fileLabel.setText ("MISSING: " + name + "  —  LOAD AUDIO TO RELINK", juce::dontSendNotification);
-        else
-            fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
-    }
-
-    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
-    previewButton.setEnabled (audioProcessor.hasSourceAudio());
-    stopButton.setButtonText (captureInProgress ? "STOP CAPTURE" : "STOP");
-    stopButton.setEnabled (captureInProgress || audioProcessor.isPreviewing());
-    if (captureInProgress)
-    {
-        const auto captureStatus = captureStatusFile.loadFileAsString().trim();
-        const bool audioDetected = captureStatus == "AUDIO_DETECTED";
-        if (audioDetected != captureAudioDetected)
+        const auto output = downloadProcess.readAllProcessOutput();
+        if (output.isNotEmpty())
         {
-            captureAudioDetected = audioDetected;
-            repaint();
+            downloadOutput += output;
+            const auto lines = juce::StringArray::fromLines (output.trim());
+            if (! lines.isEmpty())
+                fileLabel.setText (lines.getLast().trim().substring (0, 150), juce::dontSendNotification);
         }
-        if (! webCaptureProcess.isRunning())
-            finishWebCapture();
+        if (! downloadProcess.isRunning())
+            finishMediaDownload();
     }
-    exportButton.setEnabled (audioProcessor.hasSourceAudio());
+    else
+    {
+        const auto path = audioProcessor.getLoadedFilePath();
+        const auto name = audioProcessor.getLoadedFileName();
+        if (! downloadFailed)
+        {
+            if (name.isNotEmpty() && ! juce::File (path).existsAsFile())
+                fileLabel.setText ("MISSING: " + name + "  —  LOAD AUDIO TO RELINK", juce::dontSendNotification);
+            else
+                fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
+        }
+    }
+    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
+    previewButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
+    stopButton.setButtonText (downloadInProgress ? "CANCEL DOWNLOAD" : "STOP");
+    stopButton.setEnabled (downloadInProgress || audioProcessor.isPreviewing());
+    fetchUrlButton.setEnabled (! downloadInProgress);
+    exportButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
         ? juce::Colour::fromRGB (66, 94, 57) : juce::Colour::fromRGB (34, 48, 37));
     updateSelectionReadout();
@@ -416,18 +446,16 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
 void SampleGrabberAudioProcessorEditor::chooseAudioFile()
 {
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Load or relink audio", juce::File{}, "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+        "Load or relink audio", juce::File{}, "*.wav;*.mp3;*.aif;*.aiff;*.flac;*.ogg");
     juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
         [safeThis, chooser] (const juce::FileChooser& fc)
         {
             if (safeThis == nullptr)
                 return;
-
             const auto file = fc.getResult();
             if (! file.existsAsFile())
                 return;
-
             safeThis->audioProcessor.stopPreview();
             if (! safeThis->audioProcessor.loadAudioFile (file))
             {
@@ -435,8 +463,7 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
                     "Sample Grabber", "The file could not be decoded or exceeds the 1 GB decoded-memory safety limit.");
                 return;
             }
-
-            safeThis->captureFailed = false;
+            safeThis->downloadFailed = false;
             safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
             safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
             safeThis->audioProcessor.setSelection (0.0, 1.0);
@@ -445,105 +472,104 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
         });
 }
 
-bool SampleGrabberAudioProcessorEditor::startWebCapture (const juce::String& address)
+bool SampleGrabberAudioProcessorEditor::startMediaDownload (const juce::String& address)
 {
 #if JUCE_WINDOWS
-    const auto moduleDir = getSampleGrabberModuleDirectory();
-    const auto hostExe = moduleDir.getChildFile ("CrayWebCaptureHost.exe");
-    if (! hostExe.existsAsFile())
+    const auto downloader = findSampleGrabberTool ("yt-dlp.exe");
+    const auto ffmpeg = findSampleGrabberTool ("ffmpeg.exe");
+    if (! downloader.existsAsFile() || ! ffmpeg.existsAsFile())
     {
-        captureFailed = true;
-        fileLabel.setText ("Capture helper missing beside VST3 module", juce::dontSendNotification);
+        downloadFailed = true;
+        fileLabel.setText ("yt-dlp.exe or ffmpeg.exe is missing", juce::dontSendNotification);
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
+            "The downloader tools are missing. Reinstall the complete VST3 package or place yt-dlp.exe and ffmpeg.exe in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools.");
         return false;
     }
+
     const auto downloads = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
         .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Downloads");
     if (downloads.createDirectory().failed())
     {
-        captureFailed = true;
-        fileLabel.setText ("Capture download folder could not be created", juce::dontSendNotification);
+        downloadFailed = true;
+        fileLabel.setText ("Download folder could not be created", juce::dontSendNotification);
         return false;
     }
+
     const auto unique = juce::String (juce::Time::getMillisecondCounter()) + "_"
                       + juce::String (juce::Random::getSystemRandom().nextInt());
-    captureOutputFile = downloads.getChildFile ("capture_" + unique + ".wav");
-    captureStopFile = downloads.getChildFile ("capture_" + unique + ".stop");
-    captureStatusFile = downloads.getChildFile ("capture_" + unique + ".status");
-    captureStopFile.deleteFile();
-    captureStatusFile.deleteFile();
-    captureAudioDetected = false;
-    juce::StringArray args { hostExe.getFullPathName(), address, captureOutputFile.getFullPathName(),
-                             "3600", captureStopFile.getFullPathName(), captureStatusFile.getFullPathName() };
-    if (! webCaptureProcess.start (args))
+    const auto format = downloadFormatBox.getSelectedId() == 2 ? "mp3" : "wav";
+    const auto outputBase = downloads.getChildFile ("CRAY_SG_" + unique);
+    downloadOutputFile = downloads.getChildFile ("CRAY_SG_" + unique + "." + format);
+    downloadOutput.clear();
+    downloadCancelRequested = false;
+
+    juce::StringArray args {
+        downloader.getFullPathName(),
+        "--no-playlist", "--no-warnings", "--newline", "--progress",
+        "--extract-audio", "--audio-format", format, "--audio-quality", "0",
+        "--ffmpeg-location", ffmpeg.getParentDirectory().getFullPathName(),
+        "--no-part", "--force-overwrites", "--no-mtime",
+        "--output", outputBase.getFullPathName() + ".%(ext)s",
+        "--", address
+    };
+
+    if (! downloadProcess.start (args, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
     {
-        captureFailed = true;
-        fileLabel.setText ("Could not start hidden WebView2 host", juce::dontSendNotification);
+        downloadFailed = true;
+        fileLabel.setText ("Could not start yt-dlp", juce::dontSendNotification);
         return false;
     }
-    captureInProgress = true;
-    captureStopRequested = false;
-    captureFailed = false;
-    fetchUrlButton.setEnabled (false);
-    fileLabel.setText ("Opening page / waiting for audio...", juce::dontSendNotification);
+    downloadInProgress = true;
+    downloadFailed = false;
+    audioProcessor.stopPreview();
+    fileLabel.setText ("Starting download / conversion...", juce::dontSendNotification);
+    repaint();
     return true;
 #else
     juce::ignoreUnused (address);
+    downloadFailed = true;
+    fileLabel.setText ("URL download is currently supported on Windows only", juce::dontSendNotification);
     return false;
 #endif
 }
 
-void SampleGrabberAudioProcessorEditor::requestCaptureStop()
+void SampleGrabberAudioProcessorEditor::finishMediaDownload()
 {
-    if (! captureInProgress || captureStopRequested)
-        return;
-    captureStopRequested = true;
-    captureStopFile.replaceWithText ("stop");
-    fileLabel.setText ("Finalizing WAV...", juce::dontSendNotification);
-}
-
-void SampleGrabberAudioProcessorEditor::finishWebCapture()
-{
-    captureInProgress = false;
-    captureAudioDetected = false;
+    downloadOutput += downloadProcess.readAllProcessOutput();
+    const auto exitCode = downloadProcess.getExitCode();
+    downloadInProgress = false;
     repaint();
-    fetchUrlButton.setEnabled (true);
-    const auto exitCode = webCaptureProcess.getExitCode();
-    if (exitCode == 0 && captureOutputFile.existsAsFile() && captureOutputFile.getSize() > 44
-        && audioProcessor.loadAudioFile (captureOutputFile))
+    if (downloadCancelRequested)
+    {
+        downloadOutputFile.deleteFile();
+        downloadFailed = false;
+        fileLabel.setText ("Download cancelled", juce::dontSendNotification);
+        return;
+    }
+    if (exitCode == 0 && downloadOutputFile.existsAsFile() && downloadOutputFile.getSize() > 44
+        && audioProcessor.loadAudioFile (downloadOutputFile))
     {
         startSlider.setValue (0.0, juce::dontSendNotification);
         endSlider.setValue (1.0, juce::dontSendNotification);
         audioProcessor.setSelection (0.0, 1.0);
         updateSelectionReadout();
-        captureFailed = false;
+        downloadFailed = false;
         fileLabel.setText (audioProcessor.getLoadedFileName(), juce::dontSendNotification);
         repaint();
+        return;
     }
-    else
-    {
-        captureFailed = true;
-        const auto status = captureStatusFile.loadFileAsString().trim();
-        juce::String reason = "No decodable audio was captured.";
-        if (status == "WEBVIEW2_INIT_FAILED")
-            reason = "Microsoft Edge WebView2 Runtime could not be initialized. Install or repair the Evergreen Runtime.";
-        else if (status == "NAVIGATION_FAILED")
-            reason = "The page could not be loaded. Check the URL, network access, and any site restrictions.";
-        else if (status == "HELPER_MISSING")
-            reason = "The native capture helper is missing from the VST3 module folder. Reinstall the complete plugin package.";
-        else if (status == "ERROR_88890010")
-            reason = "The Windows Audio service (Audiosrv) is not running. Start the Windows Audio service and try again.";
-        else if (status == "CAPTURE_START_FAILED" || status == "ERROR" || status.startsWith ("ERROR_"))
-            reason = "Windows process-loopback capture failed (" + status + "). Check Windows audio services and process-loopback support.";
-        else if (status == "NO_AUDIO")
-            reason = "The page loaded, but no non-silent audio was detected. The player may require interaction or may not expose capturable audio.";
-        else if (status == "STOPPED" || captureStopRequested)
-            reason = "Capture was stopped before valid audio was detected.";
-        fileLabel.setText ("CAPTURE FAILED", juce::dontSendNotification);
-        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
-            reason + " DRM and provider restrictions are not bypassed.");
-    }
-    captureStopFile.deleteFile();
-    captureStatusFile.deleteFile();
+    downloadFailed = true;
+    downloadOutputFile.deleteFile();
+    juce::String reason = "The source could not be downloaded or converted. Check the URL and network connection.";
+    if (downloadOutput.containsIgnoreCase ("ffmpeg") && downloadOutput.containsIgnoreCase ("not found"))
+        reason = "FFmpeg was not found. Reinstall the complete plugin package and retry.";
+    else if (downloadOutput.containsIgnoreCase ("unsupported URL"))
+        reason = "This URL is not supported by yt-dlp.";
+    else if (downloadOutput.containsIgnoreCase ("DRM") || downloadOutput.containsIgnoreCase ("login required"))
+        reason = "The provider requires access that this plugin does not bypass. Use a source you are authorised to download.";
+    fileLabel.setText ("DOWNLOAD FAILED", juce::dontSendNotification);
+    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
+        reason + "\\n\\nProtected streams, DRM, login walls and provider restrictions are not bypassed.");
 }
 
 void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
@@ -551,205 +577,13 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
     const auto address = urlInput.getText().trim();
     const juce::URL sourceUrl (address);
     const auto scheme = sourceUrl.getScheme().toLowerCase();
-
     if (! sourceUrl.isWellFormed() || (scheme != "https" && scheme != "http"))
     {
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-            "Sample Grabber", "Enter a valid HTTP or HTTPS URL to an audio file or a supported media page.");
+            "Sample Grabber", "Enter a valid HTTP or HTTPS URL.");
         return;
     }
-
-    auto extension = juce::File (sourceUrl.getFileName()).getFileExtension()
-                         .toLowerCase().trimCharactersAtStart (".");
-    const bool directAudioFile = extension == "wav" || extension == "aif" || extension == "aiff"
-                              || extension == "flac" || extension == "ogg";
-    if (! directAudioFile)
-    {
-        startWebCapture (address);
-        return;
-    }
-    const auto downloads = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Downloads");
-
-    if (downloads.createDirectory().failed())
-    {
-        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-            "Sample Grabber", "The download folder could not be created.");
-        return;
-    }
-
-    const auto unique = juce::String (juce::Time::getMillisecondCounter())
-                      + "_" + juce::String (juce::Random::getSystemRandom().nextInt());
-    const juce::File temporaryFile = downloads.getChildFile ("remote_" + unique + ".part");
-
-    captureFailed = false;
-    fetchUrlButton.setEnabled (false);
-    fileLabel.setText ("Downloading direct audio URL...", juce::dontSendNotification);
-
-    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
-    std::thread ([safeThis, sourceUrl, temporaryFile, extension, unique]
-    {
-        juce::String error;
-        juce::String contentType;
-        juce::String finalExtension = extension;
-        juce::StringPairArray responseHeaders;
-        int statusCode = 0;
-
-        const auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
-            .withConnectionTimeoutMs (15000)
-            .withNumRedirectsToFollow (5)
-            .withResponseHeaders (&responseHeaders)
-            .withStatusCode (&statusCode);
-
-        auto input = sourceUrl.createInputStream (options);
-        if (input == nullptr)
-        {
-            error = "The URL could not be opened. Check the address and server permissions.";
-        }
-        else if (statusCode != 0 && (statusCode < 200 || statusCode >= 300))
-        {
-            error = "The server returned HTTP " + juce::String (statusCode) + ".";
-        }
-        else
-        {
-            const auto keys = responseHeaders.getAllKeys();
-            for (const auto& key : keys)
-                if (key.equalsIgnoreCase ("Content-Type"))
-                    contentType = responseHeaders.getValue (key, {}).upToFirstOccurrenceOf (";", false, false).trim();
-
-            // Do not trust the URL suffix or server MIME type: many legitimate
-            // direct-audio hosts use opaque URLs or generic content types.
-            // Download first, then identify the actual container from its signature.
-            std::unique_ptr<juce::FileOutputStream> output (temporaryFile.createOutputStream());
-                if (output == nullptr)
-                {
-                    error = "The audio could not be written to the download folder.";
-                }
-                else
-                {
-                    std::array<char, 65536> buffer {};
-                    int64_t totalBytes = 0;
-                    bool writeOk = true;
-                    constexpr int64_t maxDownloadBytes = 512ll * 1024ll * 1024ll;
-
-                    for (;;)
-                    {
-                        const auto bytesRead = input->read (buffer.data(), static_cast<int> (buffer.size()));
-                        if (bytesRead <= 0)
-                            break;
-
-                        totalBytes += bytesRead;
-                        if (totalBytes > maxDownloadBytes)
-                        {
-                            error = "The direct audio file exceeds the 512 MB download limit.";
-                            writeOk = false;
-                            break;
-                        }
-
-                        if (! output->write (buffer.data(), static_cast<size_t> (bytesRead)))
-                        {
-                            error = "A disk write error interrupted the download.";
-                            writeOk = false;
-                            break;
-                        }
-                    }
-
-                    if (writeOk && totalBytes < 12)
-                    {
-                        error = "The server returned an empty or incomplete audio file.";
-                        writeOk = false;
-                    }
-
-                    if (writeOk)
-                        output->flush();
-
-                    output.reset();
-
-                    if (writeOk && (! temporaryFile.existsAsFile() || temporaryFile.getSize() < 12))
-                    {
-                        error = "The downloaded audio could not be flushed to disk.";
-                        writeOk = false;
-                    }
-
-                    // Identify WAV, AIFF/AIFC, FLAC or OGG by file signature.
-                    // This accepts direct-file URLs without an extension while
-                    // still rejecting HTML pages and unrelated downloads.
-                    if (writeOk)
-                    {
-                        juce::FileInputStream signatureInput (temporaryFile);
-                        char header[12] {};
-                        const auto bytesForSignature = signatureInput.read (header, 12);
-                        const auto hasSignature = [header, bytesForSignature] (const char* id, int offset, int length)
-                        {
-                            return bytesForSignature >= offset + length
-                                && std::memcmp (header + offset, id, static_cast<size_t> (length)) == 0;
-                        };
-
-                        if (hasSignature ("RIFF", 0, 4) && hasSignature ("WAVE", 8, 4))
-                            finalExtension = "wav";
-                        else if (hasSignature ("FORM", 0, 4)
-                                 && (hasSignature ("AIFF", 8, 4) || hasSignature ("AIFC", 8, 4)))
-                            finalExtension = "aiff";
-                        else if (hasSignature ("fLaC", 0, 4))
-                            finalExtension = "flac";
-                        else if (hasSignature ("OggS", 0, 4))
-                            finalExtension = "ogg";
-                        else
-                        {
-                            error = "The URL did not return a supported audio file. Use a direct WAV, AIFF, FLAC or OGG file URL.";
-                            writeOk = false;
-                        }
-                    }
-
-                    input.reset();
-
-                    if (writeOk)
-                    {
-                        const auto finalFile = temporaryFile.getSiblingFile ("remote_" + unique + "." + finalExtension);
-                        if (! temporaryFile.moveFileTo (finalFile))
-                            error = "The downloaded audio could not be finalized.";
-                        else
-                        {
-                            juce::MessageManager::callAsync ([safeThis, finalFile]
-                            {
-                                if (safeThis == nullptr)
-                                    return;
-
-                                safeThis->fetchUrlButton.setEnabled (true);
-                                if (! safeThis->audioProcessor.loadAudioFile (finalFile))
-                                {
-                                    juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-                                        "Sample Grabber", "The download is not a valid supported audio file.");
-                                    safeThis->fileLabel.setText ("Unsupported or corrupt audio", juce::dontSendNotification);
-                                    return;
-                                }
-
-                                safeThis->captureFailed = false;
-                                safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
-                                safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
-                                safeThis->audioProcessor.setSelection (0.0, 1.0);
-                                safeThis->updateSelectionReadout();
-                                safeThis->fileLabel.setText (safeThis->audioProcessor.getLoadedFileName(),
-                                                              juce::dontSendNotification);
-                                safeThis->repaint();
-                            });
-                            return;
-                        }
-                    }
-                }
-            }
-
-        temporaryFile.deleteFile();
-        juce::MessageManager::callAsync ([safeThis, error]
-        {
-            if (safeThis == nullptr)
-                return;
-            safeThis->fetchUrlButton.setEnabled (true);
-            safeThis->fileLabel.setText ("URL import failed", juce::dontSendNotification);
-            juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-                "Sample Grabber", error.isNotEmpty() ? error : "The direct audio URL could not be imported.");
-        });
-    }).detach();
+    startMediaDownload (address);
 }
 
 bool SampleGrabberAudioProcessorEditor::exportSelectionToFile()
