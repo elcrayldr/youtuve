@@ -14,11 +14,11 @@ cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel
 ```
 
-The VST3 output is generated under build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/. The GitHub Actions workflow stages yt-dlp.exe, ffmpeg.exe and ffprobe.exe into Contents/x86_64-win before publishing the artifact.
+The VST3 output is generated under build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/. The GitHub Actions workflow stages yt-dlp.exe, ffmpeg.exe, ffprobe.exe and deno.exe into Contents/x86_64-win before publishing the artifact.
 
 ## Local runtime tools
 
-For a local build, put yt-dlp.exe, ffmpeg.exe and (recommended) ffprobe.exe beside the VST3 module in Contents/x86_64-win, or in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools, or make them available on PATH. The plugin does not invoke a shell; it starts yt-dlp.exe directly with a structured argument list.
+For a local build, put yt-dlp.exe, ffmpeg.exe, deno.exe and (recommended) ffprobe.exe beside the VST3 module in Contents/x86_64-win, or in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools, or make them available on PATH. The plugin does not invoke a shell; it starts yt-dlp.exe directly with a structured argument list.
 
 ## Download validation
 
@@ -44,4 +44,5 @@ Record the exact DAW version, plugin build commit and test result. CI success al
 
 - JUCE 8.0.6: https://github.com/juce-framework/JUCE
 - yt-dlp: https://github.com/yt-dlp/yt-dlp (Unlicense)
+- Deno: https://github.com/denoland/deno (MIT; required by yt-dlp for full YouTube JavaScript challenge support)
 - FFmpeg: https://ffmpeg.org/ (the CI package uses an LGPL build; retain its license and corresponding source notices with redistributed binaries)
