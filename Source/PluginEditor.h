@@ -58,9 +58,8 @@ private:
     void timerCallback() override;
     void chooseAudioFile();
     void fetchDirectAudioUrl();
-    bool startWebCapture (const juce::String& address);
-    void requestCaptureStop();
-    void finishWebCapture();
+    bool startMediaDownload (const juce::String& address);
+    void finishMediaDownload();
     bool exportSelectionToFile();
     void exportAndDrag();
     void updateSelectionReadout();
@@ -71,6 +70,7 @@ private:
     juce::TextButton loadButton { "OPEN AUDIO" };
     juce::TextButton fetchUrlButton { "DESCARGAR" };
     juce::TextEditor urlInput;
+    juce::ComboBox downloadFormatBox;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
     SampleGrabberExportButton exportButton { "DRAG TO DAW" };
@@ -84,14 +84,12 @@ private:
     juce::Label endLabel;
     juce::Label selectionInfo;
     juce::File lastExportedFile;
-    juce::ChildProcess webCaptureProcess;
-    juce::File captureOutputFile;
-    juce::File captureStopFile;
-    juce::File captureStatusFile;
-    bool captureAudioDetected = false;
-    bool captureInProgress = false;
-    bool captureStopRequested = false;
-    bool captureFailed = false;
+    juce::ChildProcess downloadProcess;
+    juce::File downloadOutputFile;
+    juce::String downloadOutput;
+    bool downloadInProgress = false;
+    bool downloadCancelRequested = false;
+    bool downloadFailed = false;
     bool draggingStart = false;
     bool draggingEnd = false;
 
