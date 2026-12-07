@@ -418,7 +418,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
             downloadOutput += output;
             const auto lines = juce::StringArray::fromLines (output.trim());
             if (! lines.isEmpty())
-                fileLabel.setText (lines.getLast().trim().substring (0, 150), juce::dontSendNotification);
+                fileLabel.setText (lines[lines.size() - 1].trim().substring (0, 150), juce::dontSendNotification);
         }
         if (! downloadProcess.isRunning())
             finishMediaDownload();
