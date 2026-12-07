@@ -181,10 +181,11 @@ struct Host
                                                     logWebViewProcesses();
                                                 if (received == L"CRAY_MEDIA_ENDED" && !mediaEndSignaled)
                                                 {
+                                                    // A page can contain short previews, ads, or auxiliary media.
+                                                    // Never terminate the whole capture from a DOM ended event:
+                                                    // the user owns the recording boundary and presses STOP.
                                                     mediaEndSignaled = true;
-                                                    std::ofstream stopFile(std::filesystem::path(stopPath), std::ios::binary);
-                                                    if (stopFile)
-                                                        stopFile << "stop";
+                                                    appendDiagnostic(diagnosticPath, "MEDIA_ENDED_IGNORED_MANUAL_STOP_REQUIRED");
                                                 }
                                                 CoTaskMemFree(message);
                                             }
