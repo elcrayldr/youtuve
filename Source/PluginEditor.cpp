@@ -84,7 +84,6 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
     const auto chalk = juce::Colour::fromRGB (244, 240, 218);
     const auto board = juce::Colour::fromRGB (29, 57, 41);
-    juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton };
     for (auto* button : buttons)
     {
         button->setColour (juce::TextButton::buttonColourId, board.brighter (0.12f));
