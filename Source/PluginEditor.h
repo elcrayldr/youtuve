@@ -3,6 +3,44 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
+class SampleGrabberExportButton final : public juce::TextButton
+{
+public:
+    using DragCallback = std::function<void()>;
+
+    explicit SampleGrabberExportButton (const juce::String& text) : juce::TextButton (text) {}
+    void setDragCallback (DragCallback callback) { dragCallback = std::move (callback); }
+
+    void mouseDown (const juce::MouseEvent& event) override
+    {
+        dragStarted = false;
+        juce::TextButton::mouseDown (event);
+    }
+
+    void mouseDrag (const juce::MouseEvent& event) override
+    {
+        juce::TextButton::mouseDrag (event);
+        if (! dragStarted && event.getDistanceFromDragStart() >= 6)
+        {
+            dragStarted = true;
+            if (dragCallback)
+                dragCallback();
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& event) override
+    {
+        if (dragStarted)
+            setState (juce::Button::buttonNormal);
+        else
+            juce::TextButton::mouseUp (event);
+    }
+
+private:
+    DragCallback dragCallback;
+    bool dragStarted = false;
+};
+
 class SampleGrabberAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                                  private juce::Timer
 {
@@ -23,6 +61,7 @@ private:
     bool startWebCapture (const juce::String& address);
     void requestCaptureStop();
     void finishWebCapture();
+    bool exportSelectionToFile();
     void exportAndDrag();
     void updateSelectionReadout();
     void setSelectionFromWaveform (int x);
@@ -34,7 +73,7 @@ private:
     juce::TextEditor urlInput;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
-    juce::TextButton exportButton { "DRAG TO DAW" };
+    SampleGrabberExportButton exportButton { "DRAG TO DAW" };
     juce::ToggleButton snapButton { "SNAP ZERO" };
     juce::ToggleButton monoButton { "MONO" };
     juce::ComboBox bitDepthBox;
