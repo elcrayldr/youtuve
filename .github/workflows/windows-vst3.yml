@@ -31,6 +31,19 @@ jobs:
           $tools = Join-Path $env:RUNNER_TEMP 'cray-sample-grabber-tools'
           New-Item -ItemType Directory -Force -Path $tools | Out-Null
           Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile (Join-Path $tools 'yt-dlp.exe')
+          $denoZip = Join-Path $env:RUNNER_TEMP 'deno-windows-x64.zip'
+          $denoUrl = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip'
+          Invoke-WebRequest -Uri $denoUrl -OutFile $denoZip
+          $denoHashFile = Join-Path $env:RUNNER_TEMP 'deno.sha256sum'
+          Invoke-WebRequest -Uri ($denoUrl + '.sha256sum') -OutFile $denoHashFile
+          $expectedDenoHash = ((Get-Content $denoHashFile -Raw).Trim() -split '\\s+')[0].ToLowerInvariant()
+          $actualDenoHash = (Get-FileHash -LiteralPath $denoZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualDenoHash -ne $expectedDenoHash) { throw 'Deno SHA-256 verification failed.' }
+          $denoRoot = Join-Path $env:RUNNER_TEMP 'deno-extracted'
+          Expand-Archive -LiteralPath $denoZip -DestinationPath $denoRoot -Force
+          $denoExe = Get-ChildItem -Path $denoRoot -Filter 'deno.exe' -Recurse | Select-Object -First 1
+          if (-not $denoExe) { throw 'Deno archive did not contain deno.exe.' }
+          Copy-Item $denoExe.FullName (Join-Path $tools 'deno.exe') -Force
           $ffmpegZip = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl.zip'
           Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip' -OutFile $ffmpegZip
           $ffmpegRoot = Join-Path $env:RUNNER_TEMP 'ffmpeg-extracted'
@@ -45,17 +58,20 @@ jobs:
           $moduleDir = Join-Path $plugin.FullName 'Contents/x86_64-win'
           if (-not (Test-Path $moduleDir)) { throw "VST3 module directory missing: $moduleDir" }
           Copy-Item (Join-Path $tools 'yt-dlp.exe') $moduleDir -Force
+          Copy-Item (Join-Path $tools 'deno.exe') $moduleDir -Force
           Copy-Item (Join-Path $tools 'ffmpeg.exe') $moduleDir -Force
           Copy-Item (Join-Path $tools 'ffprobe.exe') $moduleDir -Force
           @(
             'Third-party runtime components bundled with CRAY LDR Sample Grabber:',
             'yt-dlp: Unlicense — https://github.com/yt-dlp/yt-dlp',
+            'Deno: MIT license — https://github.com/denoland/deno',
             'FFmpeg: LGPL build from BtbN/FFmpeg-Builds — https://github.com/BtbN/FFmpeg-Builds',
             'FFmpeg license information: https://ffmpeg.org/legal.html and https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html',
             'Corresponding FFmpeg build sources: https://github.com/BtbN/FFmpeg-Builds'
           ) | Set-Content -Encoding UTF8 (Join-Path $moduleDir 'THIRD-PARTY-NOTICES.txt')
           & (Join-Path $moduleDir 'ffmpeg.exe') -version | Select-Object -First 1
           & (Join-Path $moduleDir 'yt-dlp.exe') --version
+          & (Join-Path $moduleDir 'deno.exe') --version
 
       - name: Upload VST3 artifact
         uses: actions/upload-artifact@v4
