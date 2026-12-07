@@ -134,7 +134,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         if (captureInProgress) requestCaptureStop();
         else audioProcessor.stopPreview();
     };
-    exportButton.onClick = [this] { exportAndDrag(); };
+    exportButton.onClick = [this]
+    {
+        if (exportSelectionToFile())
+            fileLabel.setText ("WAV EXPORTED — DRAG TO DAW", juce::dontSendNotification);
+    };
+    exportButton.setDragCallback ([this] { exportAndDrag(); });
 
     updateSelectionReadout();
     startTimerHz (12);
@@ -746,10 +751,10 @@ void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
     }).detach();
 }
 
-void SampleGrabberAudioProcessorEditor::exportAndDrag()
+bool SampleGrabberAudioProcessorEditor::exportSelectionToFile()
 {
     if (! audioProcessor.hasSourceAudio())
-        return;
+        return false;
 
     auto exportFolder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
         .getChildFile ("CRAY LDR").getChildFile ("Sample Grabber").getChildFile ("Exports");
@@ -758,28 +763,37 @@ void SampleGrabberAudioProcessorEditor::exportAndDrag()
     {
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
             "Sample Grabber", "The export folder could not be created.");
-        return;
+        return false;
     }
 
     auto baseName = juce::File (audioProcessor.getLoadedFilePath()).getFileNameWithoutExtension();
     if (baseName.isEmpty())
         baseName = "CRAY_LDR_SAMPLE";
 
-    const auto unique = juce::String (juce::Time::getMillisecondCounter())
-                      + "_" + juce::String (juce::Random::getSystemRandom().nextInt());
+    const auto unique = juce::String (juce::Time::getMillisecondCounter()) + "_"
+                      + juce::String (juce::Random::getSystemRandom().nextInt());
     const auto destination = exportFolder.getChildFile (baseName + "_" + unique + ".wav");
 
-    const auto depth = bitDepthBox.getSelectedId();
-    const auto mono = monoButton.getToggleState();
     if (! audioProcessor.exportSelection (destination,
-            startSlider.getValue(), endSlider.getValue(), depth, mono))
+            startSlider.getValue(), endSlider.getValue(), bitDepthBox.getSelectedId(),
+            monoButton.getToggleState()))
     {
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
             "Sample Grabber", "The selected region could not be exported.");
-        return;
+        return false;
     }
 
     lastExportedFile = destination;
+    return true;
+}
+
+void SampleGrabberAudioProcessorEditor::exportAndDrag()
+{
+    // JUCE requires external file drag-and-drop to begin from a real mouse-drag
+    // gesture. Calling it from a button's onClick (mouse-up) is unreliable in DAWs.
+    if (! exportSelectionToFile())
+        return;
+
     juce::DragAndDropContainer::performExternalDragDropOfFiles (
-        juce::StringArray { destination.getFullPathName() }, true, this);
+        juce::StringArray { lastExportedFile.getFullPathName() }, true, this);
 }
