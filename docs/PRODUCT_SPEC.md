@@ -1,23 +1,28 @@
-# Product specification — v0.1
+# Product specification — CRAY LDR Sample Grabber
 
 ## Product objective
-A VST3 sampler utility that lets a producer bring permitted audio into a project, audition it, isolate a region and export that region without leaving the DAW workflow.
+A Windows VST3 utility that imports permitted audio sources, auditions them, isolates a region and exports that region without leaving the DAW workflow.
 
 ## Primary user journey
-1. Load a supported local audio file.
-2. See a waveform overview.
-3. Audition the source through the plugin's output.
-4. Set precise start/end boundaries.
-5. Export the region as a WAV file.
-6. Drag the exported file from the plugin into the DAW.
+1. Paste an HTTP/HTTPS URL and choose WAV or MP3.
+2. Download/extract audio through yt-dlp and FFmpeg without recording real-time browser or system playback.
+3. Load the resulting audio into the waveform editor.
+4. Set precise IN/OUT boundaries and preview the selection.
+5. Export the region as WAV.
+6. Drag the rendered file into FL Studio or Cubase.
 
 ## Functional requirements
 
-### Import
-- Initial milestone: local WAV, AIFF, FLAC, MP3 and OGG, subject to the decoders available in the JUCE build.
-- Later milestone: direct audio URLs only when the endpoint permits access and the response is an audio stream/file.
+### Import and download
+- Local WAV, MP3, AIFF, FLAC and OGG import.
+- URL import through yt-dlp for direct audio URLs and supported media pages.
+- WAV or MP3 output selection using FFmpeg post-processing.
+- Bundle Deno and the official yt-dlp EJS components so YouTube JavaScript challenges can be processed with a supported runtime.
+- Run downloads outside the audio thread; display progress and allow cancellation.
+- Bundle yt-dlp and FFmpeg with the Windows VST3 release; support local tool lookup beside the module, in the app Tools folder, or on PATH.
 - Show a clear error for unsupported, inaccessible or malformed sources.
-- Never download or cache an entire video as a hidden side effect.
+- Do not use WebView2, browser playback capture, WASAPI loopback, microphone capture or system-output capture.
+- Never bypass DRM, login walls, paywalls, access controls, or provider restrictions. The user must have rights and authorisation to download the source.
 
 ### Preview
 - Playback must be sample-rate-correct at common host rates (44.1, 48, 88.2 and 96 kHz).
@@ -27,28 +32,26 @@ A VST3 sampler utility that lets a producer bring permitted audio into a project
 ### Region selection
 - Start and end are normalized to the source duration.
 - Enforce end > start and clamp both boundaries to the file.
-- Next iteration: draggable waveform handles, zoom, snap-to-zero-crossing and numeric time readouts.
+- Waveform handles, snap-to-zero-crossing and numeric time readouts.
 - Export must preserve source sample rate and selected source samples.
 
 ### Export / DAW handoff
 - WAV PCM 24-bit is the default export format.
-- Later: 16-bit, 32-bit float, mono/stereo options and configurable output folder.
+- 16-bit, 32-bit and mono/stereo options.
 - Exported file must be fully closed/flushed before initiating OS drag-and-drop.
-- Keep a predictable filename and avoid overwriting without user confirmation.
 
 ### Persistence
 - Save the source path and selection with the DAW project state.
-- If the original file is missing when a project reopens, show a relink prompt rather than silently clearing state.
+- If the original file is missing when a project reopens, show a relink state rather than silently clearing state.
 
 ## Non-functional requirements
 - Windows 10/11 x64, VST3, FL Studio and Cubase.
 - JUCE 8.0.6, C++17, CMake, MSVC.
 - Resizable interface with proportional layout; no clipped controls.
-- No network calls from the audio thread.
-- Clear separation between UI, source decoding, playback, selection and export.
+- No network calls, file I/O or downloader process management on the audio thread.
 
 ## Explicitly out of scope
-- Universal YouTube extraction.
+- Recording browser or system audio in real time.
 - DRM, login, paywall or access-control circumvention.
-- Recording protected streams or bypassing provider restrictions.
+- Capturing protected streams or bypassing provider restrictions.
 - Claiming host compatibility from CI alone.

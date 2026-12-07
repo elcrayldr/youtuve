@@ -3,12 +3,50 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 
+class SampleGrabberExportButton final : public juce::TextButton
+{
+public:
+    using DragCallback = std::function<void()>;
+
+    explicit SampleGrabberExportButton (const juce::String& text) : juce::TextButton (text) {}
+    void setDragCallback (DragCallback callback) { dragCallback = std::move (callback); }
+
+    void mouseDown (const juce::MouseEvent& event) override
+    {
+        dragStarted = false;
+        juce::TextButton::mouseDown (event);
+    }
+
+    void mouseDrag (const juce::MouseEvent& event) override
+    {
+        juce::TextButton::mouseDrag (event);
+        if (! dragStarted && event.getDistanceFromDragStart() >= 6)
+        {
+            dragStarted = true;
+            if (dragCallback)
+                dragCallback();
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& event) override
+    {
+        if (dragStarted)
+            setState (juce::Button::buttonNormal);
+        else
+            juce::TextButton::mouseUp (event);
+    }
+
+private:
+    DragCallback dragCallback;
+    bool dragStarted = false;
+};
+
 class SampleGrabberAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                                  private juce::Timer
 {
 public:
     explicit SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor&);
-    ~SampleGrabberAudioProcessorEditor() override = default;
+    ~SampleGrabberAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -20,6 +58,9 @@ private:
     void timerCallback() override;
     void chooseAudioFile();
     void fetchDirectAudioUrl();
+    bool startMediaDownload (const juce::String& address);
+    void finishMediaDownload();
+    bool exportSelectionToFile();
     void exportAndDrag();
     void updateSelectionReadout();
     void setSelectionFromWaveform (int x);
@@ -27,11 +68,12 @@ private:
 
     SampleGrabberAudioProcessor& audioProcessor;
     juce::TextButton loadButton { "OPEN AUDIO" };
-    juce::TextButton fetchUrlButton { "IMPORT URL" };
+    juce::TextButton fetchUrlButton { "DESCARGAR" };
     juce::TextEditor urlInput;
+    juce::ComboBox downloadFormatBox;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
-    juce::TextButton exportButton { "DRAG TO DAW" };
+    SampleGrabberExportButton exportButton { "DRAG TO DAW" };
     juce::ToggleButton snapButton { "SNAP ZERO" };
     juce::ToggleButton monoButton { "MONO" };
     juce::ComboBox bitDepthBox;
@@ -42,6 +84,12 @@ private:
     juce::Label endLabel;
     juce::Label selectionInfo;
     juce::File lastExportedFile;
+    juce::ChildProcess downloadProcess;
+    juce::File downloadOutputFile;
+    juce::String downloadOutput;
+    bool downloadInProgress = false;
+    bool downloadCancelRequested = false;
+    bool downloadFailed = false;
     bool draggingStart = false;
     bool draggingEnd = false;
 
