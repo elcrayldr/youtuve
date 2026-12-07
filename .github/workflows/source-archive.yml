@@ -1,0 +1,48 @@
+name: Source project archive
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/native-process-loopback-capture
+    paths:
+      - '.github/workflows/source-archive.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-archive:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout complete project
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Create complete source ZIP
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          $out = Join-Path $env:RUNNER_TEMP 'CRAY-LDR-SAMPLE-GRABBER-SOURCE'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Get-ChildItem -Force $root | Where-Object { $_.Name -ne '.git' } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $out -Recurse -Force
+          }
+          $manifest = @(
+            "Repository: $env:GITHUB_REPOSITORY",
+            "Commit: $env:GITHUB_SHA",
+            "Branch: $env:GITHUB_REF_NAME",
+            "Generated: $(Get-Date -Format o)"
+          )
+          $manifest | Set-Content -Encoding UTF8 (Join-Path $out 'SOURCE-BUILD-INFO.txt')
+          Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $env:RUNNER_TEMP 'CRAY-LDR-SAMPLE-GRABBER-FULL-SOURCE.zip') -CompressionLevel Optimal
+
+      - name: Upload complete source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: cray-ldr-sample-grabber-full-source
+          path: ${{ runner.temp }}/CRAY-LDR-SAMPLE-GRABBER-FULL-SOURCE.zip
+          if-no-files-found: error
+          retention-days: 90
