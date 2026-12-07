@@ -480,12 +480,13 @@ bool SampleGrabberAudioProcessorEditor::startMediaDownload (const juce::String& 
 #if JUCE_WINDOWS
     const auto downloader = findSampleGrabberTool ("yt-dlp.exe");
     const auto ffmpeg = findSampleGrabberTool ("ffmpeg.exe");
-    if (! downloader.existsAsFile() || ! ffmpeg.existsAsFile())
+    const auto deno = findSampleGrabberTool ("deno.exe");
+    if (! downloader.existsAsFile() || ! ffmpeg.existsAsFile() || ! deno.existsAsFile())
     {
         downloadFailed = true;
-        fileLabel.setText ("yt-dlp.exe or ffmpeg.exe is missing", juce::dontSendNotification);
+        fileLabel.setText ("yt-dlp.exe, ffmpeg.exe or deno.exe is missing", juce::dontSendNotification);
         juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
-            "The downloader tools are missing. Reinstall the complete VST3 package or place yt-dlp.exe and ffmpeg.exe in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools.");
+            "The downloader tools are missing. Reinstall the complete VST3 package or place yt-dlp.exe, ffmpeg.exe and deno.exe in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools.");
         return false;
     }
 
@@ -508,7 +509,7 @@ bool SampleGrabberAudioProcessorEditor::startMediaDownload (const juce::String& 
 
     juce::StringArray args {
         downloader.getFullPathName(),
-        "--no-playlist", "--no-warnings", "--newline", "--progress",
+        "--no-playlist", "--no-warnings", "--newline", "--progress", "--js-runtimes", "deno",
         "--extract-audio", "--audio-format", format, "--audio-quality", "0",
         "--ffmpeg-location", ffmpeg.getParentDirectory().getFullPathName(),
         "--no-part", "--force-overwrites", "--no-mtime",
@@ -572,7 +573,7 @@ void SampleGrabberAudioProcessorEditor::finishMediaDownload()
         reason = "The provider requires access that this plugin does not bypass. Use a source you are authorised to download.";
     fileLabel.setText ("DOWNLOAD FAILED", juce::dontSendNotification);
     juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
-        reason + "\\n\\nProtected streams, DRM, login walls and provider restrictions are not bypassed.");
+        reason + "\n\nProtected streams, DRM, login walls and provider restrictions are not bypassed.");
 }
 
 void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
