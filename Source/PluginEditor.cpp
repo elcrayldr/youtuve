@@ -31,7 +31,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     setResizable (true, true);
     setResizeLimits (700, 600, 1400, 1000);
 
-    for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
+    for (juce::TextButton* button : { static_cast<juce::TextButton*> (&loadButton), &fetchUrlButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
 
     addAndMakeVisible (fileLabel);
@@ -83,7 +83,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
     const auto chalk = juce::Colour::fromRGB (244, 240, 218);
     const auto board = juce::Colour::fromRGB (29, 57, 41);
-    for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
+    for (juce::TextButton* button : { static_cast<juce::TextButton*> (&loadButton), &fetchUrlButton, &previewButton, &stopButton, &exportButton })
     {
         button->setColour (juce::TextButton::buttonColourId, board.brighter (0.12f));
         button->setColour (juce::TextButton::buttonOnColourId, juce::Colour::fromRGB (74, 105, 68));
