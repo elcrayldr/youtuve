@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feat/native-process-loopback-capture
+      - feat/yt-dlp-download-engine
     paths:
       - '.github/workflows/source-archive.yml'
 
