@@ -378,13 +378,23 @@ struct Host
             L"(()=>{const send=s=>window.chrome.webview.postMessage(s);"
             L"const m=[...document.querySelectorAll('audio,video')];"
             L"send('MEDIA_ELEMENTS='+m.length);"
-            L"m.forEach((x,i)=>{x.muted=false;x.volume=1;x.preload='auto';"
+            L"if(!m.length){send('NO_MEDIA_ELEMENTS');return 0;}"
+            L"m.forEach(x=>{x.muted=false;x.volume=1;x.preload='auto';});"
+            L"const start=()=>{"
+            L"const ranked=m.map((x,i)=>({x,i,d:Number.isFinite(x.duration)?x.duration:0}))"
+            L".sort((a,b)=>b.d-a.d);"
+            L"const chosen=ranked[0];const x=chosen.x;const i=chosen.i;"
+            L"send('SELECTED_MEDIA_'+i+'_DURATION_'+x.duration);"
             L"x.addEventListener('playing',()=>send('MEDIA_PLAYING_'+i),{once:true});"
             L"x.addEventListener('error',()=>send('MEDIA_ERROR_'+i+'_code_'+(x.error?x.error.code:0)));"
             L"x.addEventListener('ended',()=>send('CRAY_MEDIA_ENDED'),{once:true});"
             L"const p=x.play();if(p&&p.then)p.then(()=>send('PLAY_PROMISE_RESOLVED_'+i))"
             L".catch(e=>send('PLAY_PROMISE_REJECTED_'+i+'_'+e.name+'_'+e.message));"
-            L"});return m.length;})()",
+            L"};"
+            L"if(m.some(x=>Number.isFinite(x.duration)&&x.duration>0))start();"
+            L"else{let done=false;const ready=()=>{if(done)return;done=true;start();};"
+            L"m.forEach(x=>x.addEventListener('loadedmetadata',ready,{once:true}));"
+            L"setTimeout(ready,5000);}return m.length;})()",
             Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
                 [this](HRESULT scriptResult, LPCWSTR jsonResult) -> HRESULT
                 {
