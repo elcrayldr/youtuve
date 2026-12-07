@@ -5,8 +5,6 @@ on:
   push:
     branches:
       - feat/yt-dlp-download-engine
-    paths:
-      - '.github/workflows/source-archive.yml'
 
 permissions:
   contents: read
