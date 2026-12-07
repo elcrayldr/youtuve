@@ -1,37 +1,39 @@
 # CRAY LDR — SAMPLE GRABBER
 
-VST3 audio-sampling workstation for importing audio sources the user is authorised to access, previewing them, selecting precise regions, exporting clips and dragging the rendered files into a DAW.
+Windows x64 VST3 utility for downloading permitted audio sources, previewing them, selecting precise regions, exporting clips and dragging rendered files into a DAW.
 
-## Current development status
+## Current implementation
 
-**Prototype v0.2 — source implementation in progress.** The current source includes local-file loading, waveform peak rendering, normalized start/end selection, selection-only preview, 24-bit WAV region export, file drag-and-drop handoff and source-path project-state persistence. These features still require a successful Windows build and in-host validation. No compiled or tested binary is claimed yet.
+- URL import through bundled yt-dlp.exe and ffmpeg.exe.
+- WAV or MP3 output selection; download and conversion run outside the audio thread.
+- Progress display and cancellation through STOP while a download is active.
+- Local WAV, MP3, AIFF, FLAC and OGG import.
+- Waveform overview, draggable IN/OUT boundaries and zero-crossing snap.
+- Selection-only preview through the plugin output.
+- WAV region export (16/24/32-bit, mono option) and DRAG TO DAW handoff.
+- Source path and selection persistence in the DAW project state.
 
 ## Target platform
 
-- Windows 10/11 x64
-- VST3
+- Windows 10/11 x64, VST3
 - FL Studio and Cubase
-- JUCE 8.0.6, C++17, CMake
-- Visual Studio 2022 / MSVC
-- GitHub Actions for reproducible builds and VST3 artifact publishing
+- JUCE 8.0.6, C++17, CMake 3.22+, Visual Studio 2022
+- GitHub Actions Windows x64 build
 
-## Current workflow
+## Download behaviour
 
-1. Load a supported local audio file.
-2. Inspect its waveform.
-3. Set start and end points with the selection controls.
-4. Preview only the selected region through the plugin output.
-5. Export the region as WAV PCM 24-bit.
-6. Drag the rendered WAV from the plugin into FL Studio or Cubase.
+1. Paste an HTTP/HTTPS media URL.
+2. Select WAV or MP3.
+3. Press DESCARGAR. yt-dlp obtains the media and FFmpeg extracts/converts the audio as quickly as the source and network permit.
+4. The resulting file is loaded automatically into the waveform editor.
+5. Set IN/OUT, preview, export, or drag the selection into the DAW.
 
-## Source policy
+Direct audio URLs and supported media pages are handled by yt-dlp. This does not capture browser playback and does not use WebView2, WASAPI loopback, a microphone, or the system audio device. Downloads are limited to sources the user is authorised to access. The plugin does not bypass DRM, login walls, paywalls, access controls or provider restrictions. Availability and permitted use depend on the source provider and applicable rights.
 
-The plugin must not bypass DRM, login walls, paywalls, access controls, or platform restrictions. It will not implement universal YouTube extraction. Supported sources are local files, direct audio URLs, and provider integrations only where the provider explicitly permits the requested access and use.
+## Runtime tools
 
-## Build
+The Windows VST3 artifact bundles yt-dlp.exe, ffmpeg.exe and ffprobe.exe beside the plugin module. For local builds, place these executables in the same VST3 module directory or in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools, or make them available on PATH.
 
-See [docs/BUILDING_WINDOWS.md](docs/BUILDING_WINDOWS.md). A successful GitHub Actions build should publish a downloadable VST3 artifact.
+## Build and validation
 
-## Validation rule
-
-A successful CI compile is not proof that the plugin works in FL Studio or Cubase. Host validation must be reported separately and only after an actual test in each DAW.
+See docs/BUILDING_WINDOWS.md. A successful CI compile does not prove that the VST3 scans, loads, downloads or drags correctly in FL Studio or Cubase. Host validation must be reported separately after an actual test in each DAW.
