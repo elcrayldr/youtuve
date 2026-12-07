@@ -16,7 +16,7 @@ juce::Image createChalkboardTexture()
         {
             const auto grain = random.nextInt (31) - 15;
             const auto broad = static_cast<int> (7.0 * std::sin (x * 0.031) + 5.0 * std::sin (y * 0.047));
-            const auto edge = juce::jlimit (0, 15, (juce::jmin (x, y, textureSize - 1 - x, textureSize - 1 - y)) / 18);
+            const auto edge = juce::jlimit (0, 15, (juce::jmin (juce::jmin (x, y), juce::jmin (textureSize - 1 - x, textureSize - 1 - y))) / 18);
             texture.setPixelAt (x, y, juce::Colour::fromRGB (
                 static_cast<juce::uint8> (juce::jlimit (0, 255, 31 + grain + broad - edge)),
                 static_cast<juce::uint8> (juce::jlimit (0, 255, 59 + grain + broad - edge)),
@@ -336,18 +336,20 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (board.darker (0.35f));
     g.fillRoundedRectangle (boardBounds, 5.0f);
     auto texturedArea = boardBounds.reduced (3.0f);
-    g.saveState();
-    juce::Path boardClip;
-    boardClip.addRoundedRectangle (texturedArea, 4.0f);
-    g.reduceClipRegion (boardClip);
-    g.setOpacity (0.96f);
-    g.drawImage (chalkboardTexture, texturedArea.toFloat());
-    g.setOpacity (1.0f);
-    g.setGradientFill (juce::ColourGradient (juce::Colour::fromRGB (8, 18, 12).withAlpha (0.30f),
-        texturedArea.getX(), texturedArea.getY(), juce::Colour::fromRGB (8, 18, 12).withAlpha (0.02f),
-        texturedArea.getRight(), texturedArea.getCentreY(), false));
-    g.fillRect (texturedArea);
-    g.restoreState();
+    {
+        juce::Graphics::ScopedSaveState savedState (g);
+        juce::Path boardClip;
+        boardClip.addRoundedRectangle (texturedArea.toFloat(), 4.0f);
+        g.reduceClipRegion (boardClip);
+        g.setOpacity (0.96f);
+        g.drawImage (chalkboardTexture, texturedArea.toFloat());
+        g.setOpacity (1.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour::fromRGB (8, 18, 12).withAlpha (0.30f),
+            static_cast<float> (texturedArea.getX()), static_cast<float> (texturedArea.getY()),
+            juce::Colour::fromRGB (8, 18, 12).withAlpha (0.02f),
+            static_cast<float> (texturedArea.getRight()), static_cast<float> (texturedArea.getCentreY()), false));
+        g.fillRect (texturedArea);
+    }
     juce::Random dust (0x51a1c0);
     for (int i = 0; i < 1250; ++i)
     {
