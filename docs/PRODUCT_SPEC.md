@@ -17,6 +17,7 @@ A Windows VST3 utility that imports permitted audio sources, auditions them, iso
 - Local WAV, MP3, AIFF, FLAC and OGG import.
 - URL import through yt-dlp for direct audio URLs and supported media pages.
 - WAV or MP3 output selection using FFmpeg post-processing.
+- Bundle Deno and the official yt-dlp EJS components so YouTube JavaScript challenges can be processed with a supported runtime.
 - Run downloads outside the audio thread; display progress and allow cancellation.
 - Bundle yt-dlp and FFmpeg with the Windows VST3 release; support local tool lookup beside the module, in the app Tools folder, or on PATH.
 - Show a clear error for unsupported, inaccessible or malformed sources.
