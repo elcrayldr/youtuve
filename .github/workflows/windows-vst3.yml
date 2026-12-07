@@ -31,14 +31,16 @@ jobs:
           $tools = Join-Path $env:RUNNER_TEMP 'cray-sample-grabber-tools'
           New-Item -ItemType Directory -Force -Path $tools | Out-Null
           Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile (Join-Path $tools 'yt-dlp.exe')
+          $denoRelease = Invoke-RestMethod -Uri 'https://api.github.com/repos/denoland/deno/releases/latest' -Headers @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $denoAssetName = 'deno-x86_64-pc-windows-msvc.zip'
+          $denoAsset = $denoRelease.assets | Where-Object { $_.name -eq $denoAssetName } | Select-Object -First 1
+          if (-not $denoAsset -or -not $denoAsset.digest -or -not $denoAsset.digest.StartsWith('sha256:')) { throw 'The latest official Deno release did not publish a SHA-256 asset digest.' }
+          $denoExpectedHash = $denoAsset.digest.Substring(7).ToLowerInvariant()
           $denoZip = Join-Path $env:RUNNER_TEMP 'deno-windows-x64.zip'
-          $denoUrl = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip'
+          $denoUrl = "https://github.com/denoland/deno/releases/download/$($denoRelease.tag_name)/$denoAssetName"
           Invoke-WebRequest -Uri $denoUrl -OutFile $denoZip
-          $denoHashFile = Join-Path $env:RUNNER_TEMP 'deno.sha256sum'
-          Invoke-WebRequest -Uri ($denoUrl + '.sha256sum') -OutFile $denoHashFile
-          $expectedDenoHash = ((Get-Content $denoHashFile -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-          $actualDenoHash = (Get-FileHash -LiteralPath $denoZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualDenoHash -ne $expectedDenoHash) { throw 'Deno SHA-256 verification failed.' }
+          $denoActualHash = (Get-FileHash -LiteralPath $denoZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($denoActualHash -ne $denoExpectedHash) { throw "Deno SHA-256 verification failed for release $($denoRelease.tag_name)." }
           $denoRoot = Join-Path $env:RUNNER_TEMP 'deno-extracted'
           Expand-Archive -LiteralPath $denoZip -DestinationPath $denoRoot -Force
           $denoExe = Get-ChildItem -Path $denoRoot -Filter 'deno.exe' -Recurse | Select-Object -First 1
