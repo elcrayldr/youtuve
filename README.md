@@ -4,7 +4,7 @@ Windows x64 VST3 utility for downloading permitted audio sources, previewing the
 
 ## Current implementation
 
-- URL import through bundled yt-dlp.exe and ffmpeg.exe.
+- URL import through bundled yt-dlp.exe, ffmpeg.exe and deno.exe (required for full YouTube extraction).
 - WAV or MP3 output selection; download and conversion run outside the audio thread.
 - Progress display and cancellation through STOP while a download is active.
 - Local WAV, MP3, AIFF, FLAC and OGG import.
@@ -32,7 +32,7 @@ Direct audio URLs and supported media pages are handled by yt-dlp. This does not
 
 ## Runtime tools
 
-The Windows VST3 artifact bundles yt-dlp.exe, ffmpeg.exe and ffprobe.exe beside the plugin module. For local builds, place these executables in the same VST3 module directory or in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools, or make them available on PATH.
+The Windows VST3 artifact bundles yt-dlp.exe, ffmpeg.exe, ffprobe.exe and deno.exe beside the plugin module. For local builds, place these executables in the same VST3 module directory or in %APPDATA%\\CRAY LDR\\Sample Grabber\\Tools, or make them available on PATH.
 
 ## Build and validation
 
