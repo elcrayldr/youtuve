@@ -2,7 +2,7 @@ name: Windows VST3 Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/yt-dlp-download-engine ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,6 +23,39 @@ jobs:
 
       - name: Build VST3
         run: cmake --build build --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel
+
+      - name: Stage yt-dlp and LGPL FFmpeg tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tools = Join-Path $env:RUNNER_TEMP 'cray-sample-grabber-tools'
+          New-Item -ItemType Directory -Force -Path $tools | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile (Join-Path $tools 'yt-dlp.exe')
+          $ffmpegZip = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl.zip'
+          Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip' -OutFile $ffmpegZip
+          $ffmpegRoot = Join-Path $env:RUNNER_TEMP 'ffmpeg-extracted'
+          Expand-Archive -LiteralPath $ffmpegZip -DestinationPath $ffmpegRoot -Force
+          $ffmpegExe = Get-ChildItem -Path $ffmpegRoot -Filter 'ffmpeg.exe' -Recurse | Select-Object -First 1
+          $ffprobeExe = Get-ChildItem -Path $ffmpegRoot -Filter 'ffprobe.exe' -Recurse | Select-Object -First 1
+          if (-not $ffmpegExe -or -not $ffprobeExe) { throw 'The LGPL FFmpeg archive did not contain ffmpeg.exe and ffprobe.exe.' }
+          Copy-Item $ffmpegExe.FullName (Join-Path $tools 'ffmpeg.exe') -Force
+          Copy-Item $ffprobeExe.FullName (Join-Path $tools 'ffprobe.exe') -Force
+          $plugin = Get-ChildItem -Path 'build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3' -Directory -Filter '*.vst3' -Recurse | Select-Object -First 1
+          if (-not $plugin) { throw 'Built VST3 bundle was not found.' }
+          $moduleDir = Join-Path $plugin.FullName 'Contents/x86_64-win'
+          if (-not (Test-Path $moduleDir)) { throw "VST3 module directory missing: $moduleDir" }
+          Copy-Item (Join-Path $tools 'yt-dlp.exe') $moduleDir -Force
+          Copy-Item (Join-Path $tools 'ffmpeg.exe') $moduleDir -Force
+          Copy-Item (Join-Path $tools 'ffprobe.exe') $moduleDir -Force
+          @(
+            'Third-party runtime components bundled with CRAY LDR Sample Grabber:',
+            'yt-dlp: Unlicense — https://github.com/yt-dlp/yt-dlp',
+            'FFmpeg: LGPL build from BtbN/FFmpeg-Builds — https://github.com/BtbN/FFmpeg-Builds',
+            'FFmpeg license information: https://ffmpeg.org/legal.html and https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html',
+            'Corresponding FFmpeg build sources: https://github.com/BtbN/FFmpeg-Builds'
+          ) | Set-Content -Encoding UTF8 (Join-Path $moduleDir 'THIRD-PARTY-NOTICES.txt')
+          & (Join-Path $moduleDir 'ffmpeg.exe') -version | Select-Object -First 1
+          & (Join-Path $moduleDir 'yt-dlp.exe') --version
 
       - name: Upload VST3 artifact
         uses: actions/upload-artifact@v4
