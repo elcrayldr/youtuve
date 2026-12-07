@@ -6,6 +6,7 @@
 - Source/PluginEditor.*: UI, URL validation, downloader orchestration, waveform display and drag handoff.
 - yt-dlp.exe: external downloader for direct audio URLs and supported media pages.
 - ffmpeg.exe: external audio extraction/conversion to WAV or MP3.
+- deno.exe: JavaScript runtime used by yt-dlp's EJS challenge solver for full YouTube extraction.
 
 ## Import and audio flow
 
@@ -17,10 +18,10 @@ Downloads and decoding are initiated by the editor/UI layer and run outside the 
 
 ## Downloader process lifecycle
 
-- Resolve yt-dlp.exe and ffmpeg.exe beside the VST3 module, in %APPDATA%/CRAY LDR/Sample Grabber/Tools, in the WinGet links directory, or through PATH.
+- Resolve yt-dlp.exe, ffmpeg.exe and deno.exe beside the VST3 module, in %APPDATA%/CRAY LDR/Sample Grabber/Tools, in the WinGet links directory, or through PATH.
 - Launch yt-dlp directly through JUCE ChildProcess; do not invoke a shell or interpolate user input into a command string.
 - Pass the URL as a distinct argument after -- and restrict schemes to HTTP/HTTPS.
-- Use a unique output filename, --no-playlist, WAV/MP3 extraction, and FFmpeg's directory.
+- Use a unique output filename, --no-playlist, WAV/MP3 extraction, Deno's JavaScript runtime and FFmpeg's directory.
 - Drain stdout/stderr on the UI timer for progress; STOP cancels the child process.
 - Load the completed output only after the process exits successfully and the file exists with a non-trivial size.
 - Kill an active downloader when the editor closes.
@@ -34,7 +35,7 @@ Downloads and decoding are initiated by the editor/UI layer and run outside the 
 
 ## Build and validation
 
-CMake fetches JUCE 8.0.6 and creates a Windows x64 VST3 target. GitHub Actions downloads yt-dlp and an LGPL FFmpeg build, stages the executables in the VST3 module directory, and publishes the package. A green build does not prove that the VST3 scans, loads, downloads or drags correctly in FL Studio or Cubase.
+CMake fetches JUCE 8.0.6 and creates a Windows x64 VST3 target. GitHub Actions downloads yt-dlp, Deno and an LGPL FFmpeg build, stages the executables in the VST3 module directory, and publishes the package. A green build does not prove that the VST3 scans, loads, downloads or drags correctly in FL Studio or Cubase.
 
 ## Validation matrix
 
@@ -42,7 +43,7 @@ CMake fetches JUCE 8.0.6 and creates a Windows x64 VST3 target. GitHub Actions d
 |---|---|
 | Configure with CMake + MSVC | Successful configure |
 | Build Release x64 VST3 | VST3 bundle generated |
-| Tool staging | yt-dlp, FFmpeg and ffprobe present beside plugin module |
+| Tool staging | yt-dlp, Deno, FFmpeg and ffprobe present beside plugin module |
 | Local WAV/MP3/AIFF/FLAC/OGG | Waveform and file name appear |
 | Direct authorised audio URL | File downloads and loads |
 | Supported authorised media page | WAV and MP3 extraction work |
