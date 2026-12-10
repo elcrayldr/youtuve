@@ -474,11 +474,10 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                 466, 706, 540, 28, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xff15243b));
     g.fillRoundedRectangle (466, 744, 560, 22, 11);
-    g.setColour (cyan.withAlpha (0.9f));
-    if (audioProcessor.hasSourceAudio() && audioProcessor.isPreviewing())
-        g.fillRoundedRectangle (466, 744, 280, 22, 11);
-    else if (audioProcessor.hasSourceAudio())
-        g.fillRoundedRectangle (466, 744, 350, 22, 11);
+    g.setColour (cyan.withAlpha (0.72f));
+    g.drawRoundedRectangle (466, 744, 560, 22, 11, 1.4f);
+    // No synthetic progress is displayed: a fill is added only when a real
+    // downloader progress value is exposed by the engine.
     g.setColour (pale.withAlpha (0.45f));
     g.setFont (juce::FontOptions (13.0f));
     g.drawText ("CRAY LDR  •  SAMPLE GRABBER", 470, 782, 540, 20, juce::Justification::centredLeft);
