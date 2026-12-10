@@ -43,35 +43,28 @@ public:
     void drawButtonBackground (juce::Graphics& g, juce::Button& button,
                                const juce::Colour&, bool highlighted, bool down) override
     {
-        const auto area = button.getLocalBounds().toFloat().reduced (2.0f);
-        const auto enabled = button.isEnabled();
-        const auto active = button.getToggleState();
-
+        const auto area = button.getLocalBounds().toFloat().reduced (3.0f);
+        const auto isDrag = button.getButtonText().containsIgnoreCase ("DRAG");
+        const auto accent = isDrag ? juce::Colour (0xffb52cff) : juce::Colour (0xff08dfff);
+        g.setColour (juce::Colour (0xff030a17).withAlpha (0.92f));
+        g.fillRoundedRectangle (area, 15.0f);
+        for (int i = 3; i >= 1; --i)
+        {
+            g.setColour (accent.withAlpha ((highlighted || down ? 0.13f : 0.055f) * i));
+            g.drawRoundedRectangle (area.expanded (static_cast<float> (i)),
+                                    17.0f + i, 2.0f);
+        }
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a3150),
+            area.getX(), area.getY(), juce::Colour (0xff071326),
+            area.getRight(), area.getBottom(), false));
+        g.fillRoundedRectangle (area.reduced (2.0f), 12.0f);
+        g.setColour (accent.withAlpha (button.isEnabled() ? (down ? 1.0f : 0.82f) : 0.22f));
+        g.drawRoundedRectangle (area.reduced (2.0f), 12.0f, highlighted ? 2.4f : 1.5f);
         if (down)
         {
-            g.setColour (juce::Colour::fromRGB (12, 27, 19).withAlpha (0.72f));
-            g.fillRoundedRectangle (area, 2.0f);
+            g.setColour (accent.withAlpha (0.14f));
+            g.fillRoundedRectangle (area.reduced (3.0f), 10.0f);
         }
-        else if (highlighted)
-        {
-            g.setColour (juce::Colour::fromRGB (145, 167, 123).withAlpha (0.10f));
-            g.fillRoundedRectangle (area, 2.0f);
-        }
-
-        const auto chalk = active ? juce::Colour::fromRGB (166, 197, 140)
-                                  : juce::Colour::fromRGB (237, 233, 213);
-        juce::Path outline;
-        outline.startNewSubPath (area.getX() + 2.0f, area.getY() + 1.5f);
-        outline.lineTo (area.getRight() - 2.0f, area.getY() + 1.0f);
-        outline.lineTo (area.getRight() - 0.8f, area.getCentreY() - 1.0f);
-        outline.lineTo (area.getRight() - 1.8f, area.getBottom() - 1.5f);
-        outline.lineTo (area.getX() + 1.0f, area.getBottom() - 0.8f);
-        outline.closeSubPath();
-
-        g.setColour (chalk.withAlpha (enabled ? 0.82f : 0.25f));
-        g.strokePath (outline, juce::PathStrokeType (1.15f));
-        g.setColour (chalk.withAlpha (enabled ? 0.18f : 0.07f));
-        g.strokePath (outline, juce::PathStrokeType (2.8f));
     }
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button,
@@ -80,7 +73,7 @@ public:
         juce::ignoreUnused (highlighted, down);
         const auto textColour = button.findColour (button.getToggleState()
             ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
-        g.setColour (textColour.withAlpha (button.isEnabled() ? 1.0f : 0.38f));
+        g.setColour ((button.getButtonText().containsIgnoreCase ("DRAG") ? juce::Colour (0xffd18aff) : juce::Colour (0xffdffaff)).withAlpha (button.isEnabled() ? 1.0f : 0.38f));
         g.setFont (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial"));
         g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (5, 2),
                           juce::Justification::centred, 1);
