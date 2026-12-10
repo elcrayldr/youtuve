@@ -90,6 +90,7 @@ private:
     juce::File downloadOutputFile;
     juce::String downloadOutput;
     bool downloadInProgress = false;
+    float downloadProgress = 0.0f;
     bool downloadCancelRequested = false;
     bool downloadFailed = false;
     bool draggingStart = false;
