@@ -415,9 +415,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     for (auto* combo : { &downloadFormatBox, &bitDepthBox, &zoomBox })
         combo->setLookAndFeel (&cyberpunkLookAndFeel);
     for (auto* toggle : { &snapButton, &monoButton })
-        toggle->setLookAndFeel (&chalkLookAndFeel);
+        toggle->setLookAndFeel (&cyberpunkLookAndFeel);
     for (auto* slider : { &startSlider, &endSlider })
-        slider->setLookAndFeel (&chalkLookAndFeel);
+        slider->setLookAndFeel (&cyberpunkLookAndFeel);
 
     startSlider.onValueChange = [this]
     {
