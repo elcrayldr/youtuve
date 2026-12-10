@@ -543,11 +543,344 @@ juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() cons
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    // DIAGNOSTIC ONLY: isolate the editor's custom drawing path.
-    g.fillAll (juce::Colour (0xff030814));
-    g.setColour (juce::Colour (0xff08dfff));
-    g.drawText ("CRAY LDR SAMPLE GRABBER — GUI DIAGNOSTIC",
-                getLocalBounds().reduced (24), juce::Justification::centred);
+    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
+    const auto sy = static_cast<float> (getHeight()) / 864.0f;
+    juce::Graphics::ScopedSaveState state (g);
+    g.addTransform (juce::AffineTransform::scale (sx, sy));
+
+    const auto cyan = juce::Colour (0xff08dfff);
+    const auto blue = juce::Colour (0xff087cff);
+    const auto violet = juce::Colour (0xffb52cff);
+    const auto pale = juce::Colour (0xffe4f2ff);
+    const auto ink = juce::Colour (0xff030814);
+    const auto pulse = 0.5f + 0.5f * std::sin (animationPhase);
+
+    g.fillAll (ink);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a2b43), 0.0f, 0.0f,
+        juce::Colour (0xff02050c), 1536.0f, 864.0f, false));
+    g.fillRect (0, 0, 1536, 864);
+
+    // Dark titanium chassis with chamfered corners and a machined double edge.
+    juce::Path chassis;
+    chassis.startNewSubPath (42.0f, 12.0f);
+    chassis.lineTo (1490.0f, 12.0f);
+    chassis.lineTo (1524.0f, 47.0f);
+    chassis.lineTo (1524.0f, 817.0f);
+    chassis.lineTo (1488.0f, 852.0f);
+    chassis.lineTo (45.0f, 852.0f);
+    chassis.lineTo (12.0f, 818.0f);
+    chassis.lineTo (12.0f, 46.0f);
+    chassis.closeSubPath();
+    g.setColour (juce::Colour (0xff000208));
+    g.fillPath (chassis, juce::AffineTransform::translation (0.0f, 8.0f));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff526984), 0.0f, 0.0f,
+        juce::Colour (0xff07101e), 1536.0f, 864.0f, false));
+    g.fillPath (chassis);
+    g.setColour (juce::Colour (0xff9db6d2).withAlpha (0.62f));
+    g.strokePath (chassis, juce::PathStrokeType (2.5f));
+    g.setColour (juce::Colour (0xff00030a));
+    g.strokePath (chassis, juce::PathStrokeType (9.0f, juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+    g.setColour (cyan.withAlpha (0.34f + pulse * 0.25f));
+    g.drawLine (28.0f, 44.0f, 28.0f, 815.0f, 5.0f);
+    g.drawLine (28.0f, 44.0f, 388.0f, 20.0f, 3.0f);
+    g.setColour (violet.withAlpha (0.31f + (1.0f - pulse) * 0.25f));
+    g.drawLine (1507.0f, 44.0f, 1507.0f, 815.0f, 5.0f);
+    g.drawLine (1150.0f, 20.0f, 1507.0f, 44.0f, 3.0f);
+
+    auto metalPanel = [&g] (float x, float y, float w, float h, juce::Colour edge)
+    {
+        g.setColour (juce::Colour (0xff000208).withAlpha (0.96f));
+        g.fillRoundedRectangle (x + 5.0f, y + 7.0f, w, h, 14.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff334a65), x, y,
+            juce::Colour (0xff050b16), x + w, y + h, false));
+        g.fillRoundedRectangle (x, y, w, h, 13.0f);
+        g.setColour (juce::Colour (0xff819bb8).withAlpha (0.72f));
+        g.drawRoundedRectangle (x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f, 12.0f, 2.6f);
+        g.setColour (juce::Colour (0xff020611));
+        g.drawRoundedRectangle (x + 5.0f, y + 5.0f, w - 10.0f, h - 10.0f, 9.0f, 3.0f);
+        g.setColour (edge.withAlpha (0.72f));
+        g.drawRoundedRectangle (x + 7.0f, y + 7.0f, w - 14.0f, h - 14.0f, 8.0f, 1.2f);
+        g.setColour (juce::Colour (0xffe2f1ff).withAlpha (0.15f));
+        g.drawLine (x + 18.0f, y + 9.0f, x + w - 18.0f, y + 9.0f, 1.0f);
+    };
+
+    auto screw = [&g] (float x, float y)
+    {
+        g.setColour (juce::Colour (0xff02050b));
+        g.fillEllipse (x - 5.0f, y - 5.0f, 10.0f, 10.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff9aacc0), x - 4.0f, y - 4.0f,
+            juce::Colour (0xff202d40), x + 4.0f, y + 4.0f, true));
+        g.fillEllipse (x - 3.7f, y - 3.7f, 7.4f, 7.4f);
+        g.setColour (juce::Colour (0xff111a28));
+        g.drawLine (x - 2.0f, y + 2.0f, x + 2.0f, y - 2.0f, 1.0f);
+    };
+
+    metalPanel (28, 20, 1480, 162, cyan);
+    metalPanel (28, 197, 1480, 320, cyan);
+    metalPanel (60, 523, 1385, 143, violet);
+    metalPanel (72, 680, 350, 136, cyan);
+    metalPanel (434, 680, 620, 136, cyan);
+    metalPanel (1090, 680, 356, 136, violet);
+
+    // Layered inner glass surfaces and recessed side-meter wells.
+    g.setColour (juce::Colour (0xff020713));
+    g.fillRoundedRectangle (145.0f, 260.0f, 1246.0f, 218.0f, 8.0f);
+    g.setColour (juce::Colour (0xff4b6685).withAlpha (0.75f));
+    g.drawRoundedRectangle (145.0f, 260.0f, 1246.0f, 218.0f, 8.0f, 2.0f);
+    g.setColour (cyan.withAlpha (0.22f + pulse * 0.12f));
+    g.drawRoundedRectangle (149.0f, 264.0f, 1238.0f, 210.0f, 6.0f, 1.0f);
+
+    for (int i = 0; i < 7; ++i)
+    {
+        const auto y = 228.0f + i * 15.0f;
+        g.setColour (cyan.withAlpha (0.09f));
+        g.drawLine (47.0f, y, 99.0f, y, 4.0f);
+        g.setColour (violet.withAlpha (0.09f));
+        g.drawLine (1437.0f, y, 1488.0f, y, 4.0f);
+    }
+
+    // Ambient light sweeps across the chassis without affecting audio processing.
+    const auto sweepX = 180.0f + 1180.0f * (0.5f + 0.5f * std::sin (animationPhase * 0.31f));
+    g.setColour (cyan.withAlpha (0.075f));
+    g.drawLine (sweepX, 24.0f, sweepX + 170.0f, 24.0f, 7.0f);
+    g.setColour (violet.withAlpha (0.08f));
+    g.drawLine (1536.0f - sweepX, 838.0f, 1536.0f - sweepX + 130.0f, 838.0f, 6.0f);
+
+    // Header identity and live status.
+    const auto& logo = getCrayLdrLogo();
+    if (logo.isValid())
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.97f));
+        g.drawImage (logo, 91, 40, 282, 126, 0, 0, logo.getWidth(), logo.getHeight());
+    }
+    g.setColour (pale);
+    g.setFont (juce::FontOptions (38.0f, juce::Font::bold).withName ("Arial"));
+    g.drawText ("SAMPLE GRABBER", 430, 78, 410, 52, juce::Justification::centredLeft);
+    g.setColour (juce::Colour (0xff8298b8));
+    g.setFont (juce::FontOptions (16.0f).withName ("Arial"));
+    g.drawText ("DOWNLOAD   •   PREVIEW   •   EXPORT", 432, 130, 410, 25,
+                juce::Justification::centredLeft);
+
+    for (int i = 0; i < 26; ++i)
+    {
+        const auto h = 8.0f + 38.0f * (0.18f + 0.82f * std::abs (
+            std::sin (animationPhase * 1.4f + i * 0.47f)));
+        const auto x = 868.0f + i * 9.0f;
+        g.setColour (cyan.withAlpha (0.38f + 0.48f * pulse));
+        g.fillRoundedRectangle (x, 151.0f - h, 5.0f, h, 2.0f);
+        g.setColour (cyan.withAlpha (0.12f));
+        g.drawLine (x + 2.5f, 151.0f - h, x + 2.5f, 151.0f, 4.0f);
+    }
+
+    g.setColour (juce::Colour (0xff020713).withAlpha (0.85f));
+    g.fillRoundedRectangle (1140.0f, 82.0f, 224.0f, 70.0f, 12.0f);
+    g.setColour (cyan.withAlpha (0.55f));
+    g.drawRoundedRectangle (1140.0f, 82.0f, 224.0f, 70.0f, 12.0f, 1.2f);
+    const auto statusColour = downloadFailed.load() ? juce::Colour (0xffff4f72)
+        : (downloadInProgress.load() ? juce::Colour (0xffffbd48) : juce::Colour (0xff20f6a0));
+    g.setColour (statusColour.withAlpha (0.72f + pulse * 0.28f));
+    g.fillEllipse (1160.0f, 101.0f, 17.0f, 17.0f);
+    g.setColour (statusColour);
+    g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
+    g.drawText (downloadFailed.load() ? "ERROR" : (downloadInProgress.load() ? "WORKING" : "READY"),
+                1190, 91, 160, 28, juce::Justification::centredLeft);
+    g.setColour (pale.withAlpha (0.78f));
+    g.setFont (juce::FontOptions (16.0f));
+    g.drawText (downloadInProgress.load() ? juce::String (downloadProgress.load() * 100.0f, 0) + "%  •  Download"
+                : (audioProcessor.hasSourceAudio() ? "Audio loaded" : "Idle..."),
+                1190, 120, 166, 25, juce::Justification::centredLeft);
+
+    // DIAGNOSTIC STAGE 1: test chassis and header drawing only.
+    return;
+
+    // Waveform grid, timeline and live audio display.
+    const juce::Rectangle<float> wave (152.0f, 268.0f, 1236.0f, 203.0f);
+    g.setColour (juce::Colour (0xff020816));
+    g.fillRoundedRectangle (wave, 6.0f);
+    g.setColour (juce::Colour (0xff263e5c));
+    g.drawRoundedRectangle (wave, 6.0f, 1.4f);
+    for (int i = 0; i <= 24; ++i)
+    {
+        const auto x = wave.getX() + wave.getWidth() * static_cast<float> (i) / 24.0f;
+        g.setColour (pale.withAlpha (i % 4 == 0 ? 0.17f : 0.055f));
+        g.drawVerticalLine (juce::roundToInt (x), wave.getY() + 6.0f, wave.getBottom() - 6.0f);
+    }
+    for (int i = 0; i < 5; ++i)
+    {
+        const auto y = wave.getY() + wave.getHeight() * static_cast<float> (i) / 4.0f;
+        g.setColour (pale.withAlpha (0.07f));
+        g.drawHorizontalLine (juce::roundToInt (y), wave.getX(), wave.getRight());
+    }
+
+    const auto visibleRange = 1.0 / waveformZoom;
+    const auto viewEnd = waveformViewStart + visibleRange;
+    const auto duration = audioProcessor.getSourceDurationSeconds();
+    auto mapToX = [&wave, this, visibleRange] (double position)
+    {
+        return wave.getX() + static_cast<float> ((position - waveformViewStart) / visibleRange) * wave.getWidth();
+    };
+
+    if (audioProcessor.hasSourceAudio())
+    {
+        const auto start = audioProcessor.getSelectionStart();
+        const auto end = audioProcessor.getSelectionEnd();
+        const auto startX = mapToX (start);
+        const auto endX = mapToX (end);
+        const auto visibleLeft = juce::jmax (wave.getX(), startX);
+        const auto visibleRight = juce::jmin (wave.getRight(), endX);
+        if (visibleRight > visibleLeft)
+        {
+            g.setColour (cyan.withAlpha (0.16f + pulse * 0.045f));
+            g.fillRect (visibleLeft, wave.getY(), visibleRight - visibleLeft, wave.getHeight());
+            g.setColour (cyan.withAlpha (0.12f));
+            g.fillRect (visibleLeft, wave.getY() + 2.0f, visibleRight - visibleLeft, wave.getHeight() - 4.0f);
+        }
+
+        const auto& peaks = cachedWaveformPeaks;
+        const auto mid = wave.getCentreY();
+        const auto totalPeaks = peaks.size();
+        for (int x = 0; x < juce::roundToInt (wave.getWidth()); ++x)
+        {
+            const auto position = waveformViewStart
+                + (static_cast<double> (x) / wave.getWidth()) * visibleRange;
+            const auto peakIndex = juce::jlimit (0, juce::jmax (0, totalPeaks - 1),
+                juce::roundToInt (position * static_cast<double> (totalPeaks - 1)));
+            const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (peakIndex));
+            const auto h = juce::jmax (1.0f, peak * wave.getHeight() * 0.43f);
+            const auto px = wave.getX() + static_cast<float> (x);
+            const auto selected = position >= start && position <= end;
+            const auto colour = selected ? cyan : violet;
+            g.setColour (colour.withAlpha (selected ? 0.94f : 0.72f));
+            g.drawLine (px, mid - h, px, mid + h, selected ? 1.55f : 1.12f);
+            if (selected && (x % 3 == 0))
+            {
+                g.setColour (cyan.withAlpha (0.10f));
+                g.drawLine (px, mid - h - 2.0f, px, mid + h + 2.0f, 3.0f);
+            }
+        }
+
+        // Real-time playhead and editable IN / OUT marker rails.
+        if (audioProcessor.isPreviewing())
+        {
+            const auto playX = mapToX (audioProcessor.getPlaybackPosition01());
+            if (playX >= wave.getX() && playX <= wave.getRight())
+            {
+                g.setColour (cyan.withAlpha (0.20f));
+                g.drawLine (playX, wave.getY() + 3.0f, playX, wave.getBottom() - 3.0f, 9.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.98f));
+                g.drawLine (playX, wave.getY() + 3.0f, playX, wave.getBottom() - 3.0f, 2.0f);
+            }
+        }
+        auto drawMarker = [&g, &wave, ink] (float x, const juce::String& text, juce::Colour colour)
+        {
+            if (x < wave.getX() || x > wave.getRight())
+                return;
+            g.setColour (colour.withAlpha (0.16f));
+            g.drawLine (x, wave.getY(), x, wave.getBottom(), 7.0f);
+            g.setColour (colour);
+            g.drawLine (x, wave.getY() - 1.0f, x, wave.getBottom(), 2.4f);
+            g.fillRoundedRectangle (x - (text == "OUT" ? 29.0f : 26.0f),
+                                    wave.getY() - 37.0f, text == "OUT" ? 58.0f : 52.0f, 29.0f, 6.0f);
+            g.setColour (ink);
+            g.setFont (juce::FontOptions (17.0f, juce::Font::bold));
+            g.drawText (text, juce::roundToInt (x - 29.0f), juce::roundToInt (wave.getY() - 36.0f),
+                        58, 27, juce::Justification::centred);
+            g.setColour (colour);
+            g.fillEllipse (x - 6.0f, wave.getBottom() - 6.0f, 12.0f, 12.0f);
+        };
+        drawMarker (mapToX (start), "IN", cyan);
+        drawMarker (mapToX (end), "OUT", violet);
+
+        g.setColour (pale.withAlpha (0.78f));
+        g.setFont (juce::FontOptions (16.0f));
+        g.drawText (juce::String (duration * waveformViewStart, 2), 153, 235, 120, 25,
+                    juce::Justification::centredLeft);
+        g.drawText (juce::String (duration * (waveformViewStart + visibleRange * 0.5), 2),
+                    700, 235, 140, 25, juce::Justification::centred);
+        g.drawText (juce::String (duration * viewEnd, 2), 1260, 235, 120, 25,
+                    juce::Justification::centredRight);
+    }
+    else
+    {
+        g.setColour (pale.withAlpha (0.55f));
+        g.setFont (juce::FontOptions (21.0f));
+        g.drawText ("LOAD AUDIO OR DOWNLOAD FROM A URL", wave.toNearestInt(),
+                    juce::Justification::centred);
+    }
+
+    // Stereo peak meters: -60 dBFS floor, with violet upper segments.
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        const auto x = channel == 0 ? 48.0f : 1452.0f;
+        const auto peak = juce::jmax (channel == 0 ? meterLeft : meterRight, 0.000001f);
+        const auto peakDb = 20.0f * std::log10 (peak);
+        const auto meterPosition = juce::jlimit (0.0f, 1.0f, (peakDb + 60.0f) / 60.0f);
+        const auto lit = juce::jlimit (0, 12, static_cast<int> (std::ceil (meterPosition * 12.0f)));
+        for (int n = 0; n < 12; ++n)
+        {
+            const auto y = 451.0f - n * 18.0f;
+            const auto active = n < lit;
+            const auto colour = n >= 9 ? violet : cyan;
+            g.setColour (colour.withAlpha (active ? 0.94f : 0.12f));
+            g.fillRoundedRectangle (x, y, 22.0f, 12.0f, 3.0f);
+            if (active)
+            {
+                g.setColour (colour.withAlpha (0.12f));
+                g.drawRoundedRectangle (x - 2.0f, y - 2.0f, 26.0f, 16.0f, 4.0f, 2.0f);
+            }
+        }
+        g.setColour (pale);
+        g.setFont (juce::FontOptions (18.0f, juce::Font::bold));
+        g.drawText (channel == 0 ? "L" : "R", static_cast<int> (x - 3), 476, 30, 25,
+                    juce::Justification::centred);
+    }
+
+    // Lower information, activity and export bays.
+    g.setColour (pale.withAlpha (0.84f));
+    g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    g.drawText (settingsVisible ? "EXPORT OPTIONS" : "SOURCE", 174, 699, 220, 22,
+                juce::Justification::centredLeft);
+    if (! settingsVisible)
+    {
+        g.setFont (juce::FontOptions (16.0f));
+        g.drawText ("DURATION", 174, 750, 220, 20, juce::Justification::centredLeft);
+        g.setFont (juce::FontOptions (17.0f));
+        g.drawText (juce::String (duration, 2) + " s", 174, 771, 220, 23,
+                    juce::Justification::centredLeft);
+    }
+    g.setColour (pale.withAlpha (0.92f));
+    g.setFont (juce::FontOptions (17.0f));
+    const auto statusText = downloadInProgress ? "Downloading and converting..."
+        : (downloadFailed ? "Download failed — check source URL"
+        : (audioProcessor.hasSourceAudio() ? "Ready to preview..." : "Waiting for audio..."));
+    g.drawText (statusText, 466, 706, 540, 28, juce::Justification::centredLeft);
+
+    g.setColour (juce::Colour (0xff111d31));
+    g.fillRoundedRectangle (466, 744, 560, 22, 11);
+    const auto progress = downloadInProgress ? downloadProgress.load()
+        : (audioProcessor.hasSourceAudio() ? 1.0f : 0.0f);
+    if (progress > 0.0f)
+    {
+        g.setGradientFill (juce::ColourGradient (cyan.withAlpha (0.85f), 466.0f, 0.0f,
+            blue.withAlpha (0.95f), 466.0f + 560.0f * progress, 0.0f, false));
+        g.fillRoundedRectangle (466, 744, 560.0f * progress, 22, 11);
+        g.setColour (cyan.withAlpha (0.22f + pulse * 0.16f));
+        g.drawRoundedRectangle (464, 742, 564.0f * progress, 26, 13, 3.0f);
+    }
+    g.setColour (cyan.withAlpha (0.75f));
+    g.drawRoundedRectangle (466, 744, 560, 22, 11, 1.4f);
+
+    // Fine vents, corner fasteners and small engraved panel markings.
+    for (int i = 0; i < 8; ++i)
+    {
+        const auto x = 1335.0f + i * 13.0f;
+        g.setColour (juce::Colour (0xff9ab0ca).withAlpha (0.24f));
+        g.drawLine (x, 692.0f, x + 17.0f, 676.0f, 2.0f);
+        g.drawLine (x, 812.0f, x + 17.0f, 796.0f, 2.0f);
+    }
+    screw (45, 39); screw (1490, 39); screw (45, 825); screw (1490, 825);
+    screw (414, 194); screw (1120, 194); screw (414, 671); screw (1120, 671);
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
