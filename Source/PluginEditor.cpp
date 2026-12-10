@@ -389,9 +389,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     downloadFormatBox.setColour (juce::ComboBox::backgroundColourId, panel);
     downloadFormatBox.setColour (juce::ComboBox::textColourId, pale);
     downloadFormatBox.setColour (juce::ComboBox::outlineColourId, pale.withAlpha (0.8f));
-    bitDepthBox.setColour (juce::ComboBox::backgroundColourId, board);
-    bitDepthBox.setColour (juce::ComboBox::textColourId, chalk);
-    bitDepthBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
+    bitDepthBox.setColour (juce::ComboBox::backgroundColourId, panel);
+    bitDepthBox.setColour (juce::ComboBox::textColourId, pale);
+    bitDepthBox.setColour (juce::ComboBox::outlineColourId, pale.withAlpha (0.8f));
     for (auto* slider : { &startSlider, &endSlider })
     {
         slider->setColour (juce::Slider::thumbColourId, pale);
@@ -405,7 +405,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     for (auto* button : buttons)
         button->setLookAndFeel (&cyberpunkLookAndFeel);
     for (auto* combo : { &downloadFormatBox, &bitDepthBox, &zoomBox })
-        combo->setLookAndFeel (&chalkLookAndFeel);
+        combo->setLookAndFeel (&cyberpunkLookAndFeel);
     for (auto* toggle : { &snapButton, &monoButton })
         toggle->setLookAndFeel (&chalkLookAndFeel);
     for (auto* slider : { &startSlider, &endSlider })
