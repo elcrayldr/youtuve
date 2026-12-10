@@ -6,23 +6,13 @@
 
 namespace
 {
-juce::Image createChalkboardTexture()
+juce::Image createCrayLdrLogo()
 {
-    constexpr int textureSize = 512;
-    juce::Image texture (juce::Image::RGB, textureSize, textureSize, true);
-    juce::Random random (0x4c445243);
-    for (int y = 0; y < textureSize; ++y)
-        for (int x = 0; x < textureSize; ++x)
-        {
-            const auto grain = random.nextInt (31) - 15;
-            const auto broad = static_cast<int> (7.0 * std::sin (x * 0.031) + 5.0 * std::sin (y * 0.047));
-            const auto edge = juce::jlimit (0, 15, (juce::jmin (juce::jmin (x, y), juce::jmin (textureSize - 1 - x, textureSize - 1 - y))) / 18);
-            texture.setPixelAt (x, y, juce::Colour::fromRGB (
-                static_cast<juce::uint8> (juce::jlimit (0, 255, 31 + grain + broad - edge)),
-                static_cast<juce::uint8> (juce::jlimit (0, 255, 59 + grain + broad - edge)),
-                static_cast<juce::uint8> (juce::jlimit (0, 255, 42 + grain + broad - edge))));
-        }
-    return texture;
+    static const char* encoded = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA8LDA0MCg8NDA0REA8SFyYZFxUVFy8iJBwmODE7OjcxNjU9RVhLPUFUQjU2TWlOVFteY2RjPEpsdGxgc1hhY1//2wBDARARERcUFy0ZGS1fPzY/X19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX1//wgARCABkANwDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAUBAgMEBv/EABgBAQEBAQEAAAAAAAAAAAAAAAABAgME/9oADAMBAAIQAxAAAAHhrwRrPbXjDsywJSwERMAABIRpVxrkmjWmelSYUiQAIAAmCgkIJgCZIL2MSYAAlwn7tccG+eW/PnpvmLue1eXtAlYLhQsFbFSQAksR1drLUXKvSedM6dGWbSLaGWlIRxTLg3waZct15g6Md8Laua4pYqbNuV6gMKTXNmYsSz5XmpC7iqOr+ffpzdGPEt+qYSyxpdeZNpnDTFr56nV+TnGvJ1SmF+hUvQnIlCSJvXpscL2fm7IndlLi241dmm3XC3PPNzLSywx6eZpG6V9lWlOtMmjVJ1r18qhkcEPlhzVmsXYqtx3z7cup2oqVzWym1DVipC9qSOUfZx1LtGR24YhtiB3ctagBF9ecrTMAsBNQCAAAAAsBEAACgEgAAAAKAAAn/8QAJhAAAgEEAQQBBQEAAAAAAAAAAQIDAAQREhMQICEwFCIjMTNAMv/aAAgBAQABBQL471wtXG1cZrjNMcdMegIzezHfk1k+i0J0b/X9EWskDRsp/SlymHhhIMpVpPRk9+KZde62bEvJh3+ptwqGRuD3xxO9R25Un89qHDOInfSKtIanZdOopLdjGLU0bU0QEo90VvX4pm1VQWOpNEY6MjKMHFC3OlIu7SxmNq4ZMaFaThjqWTjT5UhK51mfaTttY6dxGsLGaaReYoiRj5a5nxw2iZa8/VIoNrbx7vdyYWrRaujmWFYlqebiqGXlWGMC6u8sYbcR1PPqO2FN3JCrLIZGSRkobEyZEMMIiE83JR+xBd/ptztBGohhkYu1RjjhY7NZL5uG3nReGGFSFYhKkui3fCuqXUmTQBJt4htVxyl7eBleVYzUz8cdq52un8VAm8t02sdQjjt4IdKlm3kduNEmR6ltw1FSpxWOsK7Ss2qVHC0lEJEtv9S8zCYGOdCeGIkmpzm2tFwkrbSVZipIeVykKVkIs85kq2GZbtvFR3OKPHKHj0onoKttd5U3jjtlWpJFjEjlyZBHDUfh+RJgwwdiyt9qHos6cb3LtUbal5Gc1bvpTsXPQHFcmaI6xuUZJlepLmiSTTHJ658KcGdst358egUTn0j8/wAH/8QAIREAAQMEAQUAAAAAAAAAAAAAAQACEQMSICEQEyIwUFH/2gAIAQMBAT8BhRlVfY2UD5Kw7ZCcS/Tlc+21AQM5Q5K6R+oU97Pvv//EAB0RAAICAgMBAAAAAAAAAAAAAAARASACMBAhQUD/2gAIAQIBAT8BYx1xh7cSIQoehE0Y+eieYHfy00Z5ZaJ+b//EADMQAAEDAgQEBAUCBwAAAAAAAAEAAhEhMRASQVEgIoGRAzBhcTIzQEKxEyNDUFKSocHw/9oACAEBAAY/Ars/uV2919vdaK7e6yi+p8qgt5t+K6v5Boj9SWADMoITG91Is5Z32RLbeTfyI14h6os8SsGhUoF1SE5x+6g+goKbol0GLKvECs36sL5y+cmNa6Y4a0PqquVHLc8cv7YFx0wsVXCSKKYwzOMUnANC9NMBy3X7jXAIZYr3RddUAQzX1To4s5HssxWd1m6LIHUb8S5QoDXFOzLOdEPdGBpKrYLINb4Of0UbID+J3QpMo0TtmpvhtqbqTVyysvxRotgFOmi5Vlk1WRgrZZnGv4WRlvyvX/a6qD7KvuVmOFdBJRO6c7ojHsq9US74nGUXFQ2g4xN1kGl8ICzE1GGV1tIQc9A+IbeqzXThvVZMB3Uf1YT1Wd/xfhANsi46KnZSyhUOEcIRdthsN0YRcdUXjVR/wXM6SqodEXbpxwc7opc6myygcxVTACgUavZNb1wh9fVaFUrjdGNkWhS7mVeykrKNsAZhZX0ULKo1jGbei5eUIu1XNg7/ACpONFD6hSDIxzBbe6jw+6k8UKUBsPII3/kn/8QAJxABAAICAQQBBQADAQAAAAAAAQARITFBEFFhcSAwgZGhsUDh8MH/2gAIAQEAAT8hpkRjS5h5fygkGfk4H8lQwVsn5+ZCs8qlfRrplqVFeZmW95nv08ieZFXb8a6UPg4e8uolK6lf45AQgMqSxoePMsA3uPYxK0ADTDBpfRCKEfIOjc+0fgSrcYQrOnoI1/wgaOCRD+VR2j8AlSpUSvjUCftY1MJA15ZdTteYnx8ENxlRbgh30e4mDZ1VBbRFTlOPCcLPROFvsqNoCPKambb8CBMYbc2AujiHrAuI6y5WcZvtEVBPcpWgtYaWJoUiQSp56d9lFxuUSoO3RkLvhLw901GF9teVMS4cXGuLegLnBcdJahi+0V+BAe25Rzp7d4lXBjgQMMzU/kWpVWW7uWC2QtuBjwy/0a+4/wAWVJBSpM/3bKFM5enTeekpjxr7xvGrfZAqzeUJzWsJwysfDKL2ZBNB9zgh7Lv7S/gQ7l0yxEtAl7YGnaA0qzcdJk99w5CRWLiPfxF0syhhnrGn0nj63FeFhBX0ACARHauZLxhGJnWEPvTPtCzqwgWF3QmKfNzFtty9ahCJSAjNTOeP2dAQKugm8S6NfmWRh2NdGAEFaPMxpGg0mBHYRjjH4IYRty9KjwZTztV9ulDyT8pk02zClxLi+XvDyj+ptee6WvquGX+LovL8EIQXW4DXC4qqu2NX91KYF1Sv/fqJVYWPASwuFruR2vucwqtHpeYhatlt72gKbc7G3jptfSEDAFAlbcw7t/1H7uKbD/rK9TBue+5TTGoNOzcqRo4ZYbU/cVlwHIJtKpyIjCliFtu3EsNL4jhxwGiEa1/9/wDPRWyA5SGKnx79yzhJeWyoxTpj0NwJZhisxH2G5oyhj3CStaOgWVmr9D/c5a1XVXaqXNH9iVnUBPJ3O8Kaum+BBMF+UdIq8vTJaAA+CkJwalHS01La2Q+/oDAa2+b02i4cHB9F0HtFVV2/4H//2gAMAwEAAgADAAAAEAgcgUddNWhXSxyepNRPfLv9tucdZZjoFAknv4RgHBBSlEE/q6OUOM/tMpW2Q0phN5E7PHWSvIhzdfE8UfU8TYYXffQYQAw4wgg//8QAIREAAwABAwUBAQAAAAAAAAAAAAERIRAgMTBBUXHRYYH/2gAIAQMBAT8QrzomyjYVSi6jW3IskJGOfx+BMRPV+fwkJb2GuqVQSFE8Xr4QRsc9aNwVYm3q2JDUwRXByyzAkLLJk4oq1BKarOSkrL2Idx8CagsjWYScF0YqJTYhq9VdD//EAB4RAQEBAAICAwEAAAAAAAAAAAERABAhIDEwQXFR/9oACAECAQE/EPxvxn+PGiZPkXccXYyFZa3zME5GZ+6Zs6OAuY94ByPvPbDe9UO8kJpUctc9E1mSy5g1y3TjoTBrDTu4q71gVyK5hh6uEenMcDme8ty4ZyGavhfM+H//xAAoEAEAAgEDAgUFAQEAAAAAAAABABEhMUFRYXEQgZGh0SAwscHh8PH/2gAIAQEAAT8QdZ6KEZbsYRlugZyTtUF3JAKRMIs7P2wXD6S5CjQDVjd6CW8svvPXxqErxaGhGkqVKlEqUSiUSnWUdYPKqdWop1B6xRoXtO5nUesvk9YWNjTzD+5FdfVgxY1pb9AS0qVMat5FaRCpBQaZjCfYNadJS6DLuVvH6KlSvo1TVSoK29bl+4a4djCv2fk7/wC6QQHYVzvAi4IdumtbTbG4qvP6a8K8KsjgYFUmEjla0jKgS3wWQMS+ldoMfSvhwr/UMlyCW8L+ZlGmnZLOazGb2ek00wGg6e/0A8Fk8F1ke0qLbbnw1hbwVLptnAPmWxFgVnVOnEt4rTbW9/CSvoyvVfujQqAgPX1JSo9SUjXbT2uLKhCgCroBaw5tGDND2t9iVc9w7KxdcSIWGmkLoRKIq7sudE8BcsYXNg2V1+I3wFgvBewRJKQoSBoVrjVlK+3Nl0LwKYFuRQGqxYmKBaa4gABWUwmkGNWGYO3A/wC4hOoQ8vBuzVFaq7sHfrEmM1lgLQ6x3oEP22gWMi+59/xMOUgFS7YSWqrEvGYLiOTQB3lCxiLyaxcdr4hBFVCKtq92XwowDVcE1ggLUcFfMqIQDqXa2kAYVsoDrMySopBexDzLtbrsV5yhW31v4JktaYvszGkgNF6v5Ywlpdd2IXBmbDQ838RzFDQf0f1FyKmnVn4jBD7F28xgjBU61hQQKd19vBKR2632XT0zEj1OwbF8bwsej/D8xZYmrMdRyxSqqrqvjUENihwb9F2iR5NwBFV2FwvmLQWDd1BD0u4RtjEtSXV5jtAQmxuvGLggoZeh0+Yp14L5XjEIqAKVutX/AHEA15fXwwguuoeP+M1skvLx+CCRS0BwQ15gaQsAxnV+JnjQvOXhYB3HLAabwzev7LtSrFutj2JYJIeOCH22qwV4hb1ayviIyKarq+FRXgGIKABAquCVGYWzfYeXgwNqBasBtlDd/wAq6QWwRTU4maBNT/07wS0Vtt6ntKJbeAW71qwNQk6NmGbxRpov7HeXDDobXNZelX+Qf2LTfxDL+oI6zArdqGVaH4ilWUrcDfPMLM8Js0rHHEGPAYMW0hNV78L/AGJUVy/6VHgDswgTQjTB5kEzChuc1maYC9z/ANjN2ir1gADvhr25jZhC60Vo1nPDXtEKYBcHCDBvpHdvL0DQfKagGqubk+Y5AiI1bBEbEbVgO0YAvSABVEeh/blcOVOwwTMcQbCe7KSRhy8txABNQ1PX8oBSAArjTvFmsOjr39OkW+EPvoe7KCut7Bg/cMCKJojpD6ZxtO5vLAK0nI9HZ6TEkttnludSYC52SlZHVz6EG6etA52gTatLphuFKXpSh5byyuHE0vwROoBXC/p1juoqN8qv8peIdtsRTUpvRu2j0bHvhiPjhwpVnMvoyTgCgjB1TpzdL6sSmIAoIOjvBfFVpUehxGVe+y7vxLRsi7ltudesvwgoND+y4YCQ2TFGDzRBT2R6PAZfAt63j0WuaXkf04laZ2r0R4TbwIDBTCbOItY22K8zSWlhuePI+YjdrUtfCkpQC9AK8L8Lfj6tunaV+E2Ou3vHJbtcLYt/XVwUdwN19er4hBZHSBjoxGII/YoIGw06R2rRV6/Y2+x//9k=";
+    juce::MemoryOutputStream decoded;
+    if (! juce::Base64::convertFromBase64 (decoded, encoded))
+        return {};
+    return juce::ImageFileFormat::loadFrom (decoded.getData(), decoded.getDataSize());
 }
 
 class ChalkLookAndFeel final : public juce::LookAndFeel_V4
@@ -117,14 +107,14 @@ public:
             g.strokePath (tick, juce::PathStrokeType (2.0f));
         }
         g.setColour (button.findColour (juce::ToggleButton::textColourId));
-        g.setFont (juce::FontOptions (12.0f).withName ("Kalam"));
+        g.setFont (juce::FontOptions (12.0f).withName ("Arial"));
         g.drawFittedText (button.getButtonText(), 25, 2, button.getWidth() - 27,
                           button.getHeight() - 4, juce::Justification::centredLeft, 1);
     }
 };
 
 ChalkLookAndFeel chalkLookAndFeel;
-const juce::Image chalkboardTexture = createChalkboardTexture();
+const juce::Image crayLdrLogo = createCrayLdrLogo();
 
 #if JUCE_WINDOWS
 juce::File getSampleGrabberModuleDirectory()
@@ -173,7 +163,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     setResizable (true, true);
     setResizeLimits (960, 540, 1920, 1080);
 
-    juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton };
+    juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &setInButton, &setOutButton, &previewButton, &stopButton, &exportButton };
     for (auto* button : buttons)
         addAndMakeVisible (*button);
 
@@ -185,14 +175,14 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     downloadFormatBox.setSelectedId (1, juce::dontSendNotification);
     downloadFormatBox.setTooltip ("Download and convert audio to WAV or MP3 using yt-dlp and FFmpeg.");
     urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DE AUDIO O PÁGINA", juce::Colour::fromRGB (190, 196, 177));
-    urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour::fromRGB (24, 47, 34));
-    urlInput.setColour (juce::TextEditor::textColourId, juce::Colour::fromRGB (245, 241, 220));
-    urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour::fromRGB (230, 226, 204));
-    urlInput.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour::fromRGB (255, 249, 224));
-    urlInput.setFont (juce::FontOptions (13.0f).withName ("Kalam"));
+    urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff071528));
+    urlInput.setColour (juce::TextEditor::textColourId, juce::Colour (0xffdcecff));
+    urlInput.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff08dfff));
+    urlInput.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colour (0xff8ef2ff));
+    urlInput.setFont (juce::FontOptions (14.0f).withName ("Arial"));
     fileLabel.setText ("No audio loaded", juce::dontSendNotification);
     fileLabel.setColour (juce::Label::textColourId, juce::Colour::fromRGB (245, 241, 220));
-    fileLabel.setFont (juce::FontOptions (13.0f).withName ("Kalam"));
+    fileLabel.setFont (juce::FontOptions (13.0f).withName ("Arial"));
     fileLabel.setJustificationType (juce::Justification::centredLeft);
 
     for (auto* slider : { &startSlider, &endSlider })
@@ -229,12 +219,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     bitDepthBox.addItem ("32-bit WAV", 32);
     bitDepthBox.setSelectedId (24);
 
-    const auto chalk = juce::Colour::fromRGB (244, 240, 218);
-    const auto board = juce::Colour::fromRGB (29, 57, 41);
+    const auto chalk = juce::Colour (0xffdcecff);
+    const auto board = juce::Colour (0xff071528);
     for (auto* button : buttons)
     {
         button->setColour (juce::TextButton::buttonColourId, board.brighter (0.12f));
-        button->setColour (juce::TextButton::buttonOnColourId, juce::Colour::fromRGB (74, 105, 68));
+        button->setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff0a3b59));
         button->setColour (juce::TextButton::textColourOffId, chalk);
         button->setColour (juce::TextButton::textColourOnId, chalk);
         button->setLookAndFeel (nullptr);
@@ -284,6 +274,16 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
 
     loadButton.onClick = [this] { chooseAudioFile(); };
+    setInButton.onClick = [this]
+    {
+        const auto position = audioProcessor.getPlaybackPosition01();
+        startSlider.setValue (juce::jmin (position, endSlider.getValue() - 0.00001));
+    };
+    setOutButton.onClick = [this]
+    {
+        const auto position = audioProcessor.getPlaybackPosition01();
+        endSlider.setValue (juce::jmax (position, startSlider.getValue() + 0.00001));
+    };
     fetchUrlButton.onClick = [this] { fetchDirectAudioUrl(); };
     previewButton.onClick = [this]
     {
@@ -307,7 +307,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     exportButton.setDragCallback ([this] { exportAndDrag(); });
 
     updateSelectionReadout();
-    startTimerHz (12);
+    startTimerHz (30);
 }
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
@@ -330,35 +330,48 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     const auto violet = juce::Colour (0xffa51cff);
     const auto ink = juce::Colour (0xff050b17);
     const auto pale = juce::Colour (0xffdcecff);
+    const auto pulse = 0.5f + 0.5f * std::sin (animationPhase);
 
     g.fillAll (ink);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff101b31), 0, 0,
-        juce::Colour (0xff030712), 1536, 864, false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff17263d), 0, 0,
+        juce::Colour (0xff02050d), 1536, 864, false));
     g.fillRect (0, 0, 1536, 864);
 
-    // Layered metallic chassis and restrained neon edge lighting.
+    // Brushed titanium / carbon-fibre substrate.
+    for (int y = 0; y < 864; y += 5)
+    {
+        g.setColour (juce::Colour (0xff9bb9d8).withAlpha (y % 15 == 0 ? 0.025f : 0.009f));
+        g.drawHorizontalLine (y, 18.0f, 1518.0f);
+    }
     for (int i = 0; i < 4; ++i)
     {
         const auto inset = 12.0f + i * 7.0f;
-        g.setColour (i == 0 ? juce::Colour (0xff263b58) : juce::Colour (0xff101d31));
+        g.setColour (i == 0 ? juce::Colour (0xff7089a9) : juce::Colour (0xff172d49));
         g.drawRoundedRectangle (inset, inset, 1536.0f - inset * 2.0f,
                                 864.0f - inset * 2.0f, 18.0f - i, 3.0f - i * 0.45f);
     }
-    g.setColour (cyan.withAlpha (0.9f));
-    g.drawLine (26, 22, 410, 22, 3.0f);
-    g.drawLine (26, 22, 26, 832, 3.0f);
-    g.setColour (violet.withAlpha (0.9f));
-    g.drawLine (1510, 28, 1510, 836, 3.0f);
-    g.drawLine (1120, 22, 1508, 22, 2.5f);
+
+    // Animated edge light, with separate cyan and violet emitters.
+    g.setColour (cyan.withAlpha (0.32f + pulse * 0.26f));
+    g.drawLine (26, 22, 410, 22, 5.0f);
+    g.drawLine (26, 22, 26, 832, 5.0f);
+    g.setColour (violet.withAlpha (0.30f + (1.0f - pulse) * 0.28f));
+    g.drawLine (1510, 28, 1510, 836, 5.0f);
+    g.drawLine (1120, 22, 1508, 22, 4.0f);
 
     auto panel = [&g] (float x, float y, float w, float h, juce::Colour edge)
     {
-        g.setColour (juce::Colour (0xe9071020));
-        g.fillRoundedRectangle (x, y, w, h, 13.0f);
-        g.setColour (juce::Colour (0xff233a59));
-        g.drawRoundedRectangle (x, y, w, h, 13.0f, 3.0f);
-        g.setColour (edge.withAlpha (0.8f));
-        g.drawRoundedRectangle (x + 3, y + 3, w - 6, h - 6, 10.0f, 1.2f);
+        g.setColour (juce::Colour (0x88000000));
+        g.fillRoundedRectangle (x + 5.0f, y + 7.0f, w, h, 15.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff263c59), x, y,
+            juce::Colour (0xff050b17), x + w, y + h, false));
+        g.fillRoundedRectangle (x, y, w, h, 15.0f);
+        g.setColour (juce::Colour (0xff607b9c).withAlpha (0.75f));
+        g.drawRoundedRectangle (x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f, 14.0f, 2.6f);
+        g.setColour (edge.withAlpha (0.62f));
+        g.drawRoundedRectangle (x + 4.0f, y + 4.0f, w - 8.0f, h - 8.0f, 11.0f, 1.3f);
+        g.setColour (juce::Colour (0xffd9ecff).withAlpha (0.12f));
+        g.drawLine (x + 18.0f, y + 8.0f, x + w - 18.0f, y + 8.0f, 1.0f);
     };
 
     panel (28, 24, 1480, 158, cyan);
@@ -368,6 +381,13 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     panel (434, 680, 620, 136, cyan);
     panel (1090, 680, 356, 136, violet);
 
+    // Original CRAY LDR logo cropped directly from the approved artwork.
+    if (crayLdrLogo.isValid())
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.92f));
+        g.drawImage (crayLdrLogo, 91, 40, 282, 126, 0, 0,
+                     crayLdrLogo.getWidth(), crayLdrLogo.getHeight());
+    }
     g.setColour (pale);
     g.setFont (juce::FontOptions (38.0f, juce::Font::bold));
     g.drawText ("SAMPLE GRABBER", 430, 78, 410, 52, juce::Justification::centredLeft);
@@ -376,9 +396,17 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("DOWNLOAD   •   PREVIEW   •   EXPORT", 432, 130, 410, 25,
                 juce::Justification::centredLeft);
 
-    // Header status panel.
+    // Animated spectrum bars in the header.
+    for (int i = 0; i < 26; ++i)
+    {
+        const auto h = 8.0f + 38.0f * (0.18f + 0.82f * std::abs (std::sin (animationPhase * 1.4f + i * 0.47f)));
+        const auto x = 868.0f + i * 9.0f;
+        g.setColour (cyan.withAlpha (0.46f + 0.46f * pulse));
+        g.fillRoundedRectangle (x, 151.0f - h, 5.0f, h, 2.0f);
+    }
+
     panel (1128, 78, 250, 76, cyan);
-    g.setColour (downloadInProgress ? juce::Colour (0xff20f6a0) : juce::Colour (0xff20f6a0));
+    g.setColour (juce::Colour (0xff20f6a0).withAlpha (0.72f + pulse * 0.28f));
     g.fillEllipse (1160, 101, 17, 17);
     g.setColour (juce::Colour (0xff20f6a0));
     g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
@@ -389,25 +417,32 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText (audioProcessor.hasSourceAudio() ? "Audio loaded" : "Idle...", 1190, 120, 170, 25,
                 juce::Justification::centredLeft);
 
-    // Waveform display: actual source peaks, range handles and playback position.
-    const auto wave = getWaveformBounds();
-    g.setColour (juce::Colour (0xff050c1b));
+    // Draw the waveform in design-space coordinates. Mouse hit-testing uses
+    // getWaveformBounds(), which returns the same rectangle scaled to the editor.
+    const juce::Rectangle<int> wave (152, 268, 1236, 203);
+    g.setColour (juce::Colour (0xff020816));
     g.fillRoundedRectangle (wave.toFloat(), 7.0f);
-    g.setColour (cyan.withAlpha (0.75f));
-    g.drawRoundedRectangle (wave.toFloat(), 7.0f, 1.5f);
-    for (int i = 1; i < 12; ++i)
+    g.setColour (juce::Colour (0xff172d49));
+    g.drawRoundedRectangle (wave.toFloat(), 7.0f, 2.0f);
+    for (int i = 0; i <= 24; ++i)
     {
-        const auto x = wave.getX() + wave.getWidth() * i / 12;
-        g.setColour (pale.withAlpha (0.08f));
-        g.drawVerticalLine (x, static_cast<float> (wave.getY() + 8),
-                            static_cast<float> (wave.getBottom() - 8));
+        const auto x = wave.getX() + wave.getWidth() * i / 24;
+        g.setColour (pale.withAlpha (i % 4 == 0 ? 0.13f : 0.045f));
+        g.drawVerticalLine (x, static_cast<float> (wave.getY() + 5),
+                            static_cast<float> (wave.getBottom() - 5));
+    }
+    for (int i = 0; i < 5; ++i)
+    {
+        const auto y = wave.getY() + wave.getHeight() * i / 4;
+        g.setColour (pale.withAlpha (0.055f));
+        g.drawHorizontalLine (y, static_cast<float> (wave.getX()), static_cast<float> (wave.getRight()));
     }
 
     if (audioProcessor.hasSourceAudio())
     {
         const auto startX = wave.getX() + juce::roundToInt (startSlider.getValue() * wave.getWidth());
         const auto endX = wave.getX() + juce::roundToInt (endSlider.getValue() * wave.getWidth());
-        g.setColour (cyan.withAlpha (0.20f));
+        g.setColour (cyan.withAlpha (0.12f + pulse * 0.05f));
         g.fillRect (juce::Rectangle<int> (startX, wave.getY(), juce::jmax (1, endX - startX), wave.getHeight()));
         const auto peaks = audioProcessor.getWaveformPeaks (wave.getWidth());
         const auto mid = wave.getCentreY();
@@ -416,11 +451,25 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
             const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (x));
             const auto h = juce::jmax (1.0f, peak * static_cast<float> (wave.getHeight()) * 0.43f);
             const auto px = wave.getX() + x;
-            const auto colour = px < startX || px > endX ? violet : cyan;
-            g.setColour (colour.withAlpha (0.95f));
+            const auto selected = px >= startX && px <= endX;
+            const auto colour = selected ? cyan : violet;
+            g.setColour (colour.withAlpha (selected ? 0.90f : 0.70f));
             g.drawLine (static_cast<float> (px), static_cast<float> (mid) - h,
-                        static_cast<float> (px), static_cast<float> (mid) + h, 1.25f);
+                        static_cast<float> (px), static_cast<float> (mid) + h, selected ? 1.45f : 1.1f);
         }
+
+        // Real-time playhead follows the processor's sample-accurate playback position.
+        if (audioProcessor.isPreviewing())
+        {
+            const auto playX = wave.getX() + juce::roundToInt (audioProcessor.getPlaybackPosition01() * wave.getWidth());
+            g.setColour (pale.withAlpha (0.18f));
+            g.drawLine (static_cast<float> (playX), static_cast<float> (wave.getY() + 4),
+                        static_cast<float> (playX), static_cast<float> (wave.getBottom() - 4), 8.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.96f));
+            g.drawLine (static_cast<float> (playX), static_cast<float> (wave.getY() + 3),
+                        static_cast<float> (playX), static_cast<float> (wave.getBottom() - 3), 2.0f);
+        }
+
         g.setColour (cyan);
         g.drawLine (static_cast<float> (startX), static_cast<float> (wave.getY()),
                     static_cast<float> (startX), static_cast<float> (wave.getBottom()), 2.5f);
@@ -444,14 +493,18 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText ("LOAD AUDIO OR PASTE A URL TO BEGIN", wave, juce::Justification::centred);
     }
 
-    // Meter columns and channel labels.
+    // Stereo meters react to the real output peaks, with a soft peak-hold glow.
     for (int channel = 0; channel < 2; ++channel)
     {
         const auto x = channel == 0 ? 48.0f : 1452.0f;
+        const auto peak = audioProcessor.getOutputPeak (channel);
+        const auto lit = juce::jlimit (0, 12, static_cast<int> (std::ceil (peak * 12.0f)));
         for (int n = 0; n < 12; ++n)
         {
-            const auto y = 244.0f + n * 19.0f;
-            g.setColour ((n < 8 ? cyan : violet).withAlpha (0.72f));
+            const auto y = 454.0f - n * 18.0f;
+            const auto active = n < lit;
+            const auto colour = n >= 9 ? violet : cyan;
+            g.setColour (colour.withAlpha (active ? 0.92f : 0.12f));
             g.fillRoundedRectangle (x, y, 22.0f, 12.0f, 3.0f);
         }
         g.setColour (pale);
@@ -460,24 +513,23 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                     juce::Justification::centred);
     }
 
+    // Bottom information and export zones.
     g.setColour (pale.withAlpha (0.82f));
-    g.setFont (juce::FontOptions (19.0f));
-    g.drawText (audioProcessor.hasSourceAudio() ? audioProcessor.getLoadedFileName() : "Fuente: YouTube / URL",
-                175, 700, 225, 30, juce::Justification::centredLeft);
     g.setFont (juce::FontOptions (16.0f));
-    g.drawText ("Duración: " + juce::String (audioProcessor.getSourceDurationSeconds(), 2) + " s",
-                175, 744, 225, 26, juce::Justification::centredLeft);
+    g.drawText ("SOURCE", 174, 700, 225, 22, juce::Justification::centredLeft);
+    g.drawText ("DURATION", 174, 747, 225, 22, juce::Justification::centredLeft);
+    g.setFont (juce::FontOptions (17.0f));
+    g.drawText (juce::String (audioProcessor.getSourceDurationSeconds(), 2) + " s",
+                174, 768, 225, 24, juce::Justification::centredLeft);
     g.setColour (pale.withAlpha (0.9f));
     g.setFont (juce::FontOptions (18.0f));
-    g.drawText (downloadInProgress ? "Descargando y convirtiendo..." :
-                (audioProcessor.hasSourceAudio() ? "Listo para reproducir..." : "Esperando audio..."),
+    g.drawText (downloadInProgress ? "Downloading and converting..." :
+                (audioProcessor.hasSourceAudio() ? "Ready to preview..." : "Waiting for audio..."),
                 466, 706, 540, 28, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xff15243b));
     g.fillRoundedRectangle (466, 744, 560, 22, 11);
     g.setColour (cyan.withAlpha (0.72f));
     g.drawRoundedRectangle (466, 744, 560, 22, 11, 1.4f);
-    // No synthetic progress is displayed: a fill is added only when a real
-    // downloader progress value is exposed by the engine.
     g.setColour (pale.withAlpha (0.45f));
     g.setFont (juce::FontOptions (13.0f));
     g.drawText ("CRAY LDR  •  SAMPLE GRABBER", 470, 782, 540, 20, juce::Justification::centredLeft);
@@ -494,20 +546,23 @@ void SampleGrabberAudioProcessorEditor::resized()
 
     loadButton.setButtonText ("OPEN FILE");
     fetchUrlButton.setButtonText ("DOWNLOAD");
+    setInButton.setButtonText ("SET IN");
+    setOutButton.setButtonText ("SET OUT");
     previewButton.setButtonText ("PLAY");
     stopButton.setButtonText ("STOP");
     exportButton.setButtonText ("DRAG TO DAW");
 
-    place (loadButton, 92, 700, 130, 82);
-    place (fileLabel, 226, 704, 180, 90);
-    place (urlInput, 430, 132, 405, 34);
-    place (downloadFormatBox, 842, 132, 82, 34);
-    place (fetchUrlButton, 932, 126, 160, 46);
+    place (loadButton, 82, 704, 126, 88);
+    place (fileLabel, 215, 704, 190, 90);
+    place (urlInput, 430, 214, 520, 34);
+    place (downloadFormatBox, 958, 214, 92, 34);
+    place (fetchUrlButton, 1058, 210, 170, 42);
+    place (setInButton, 270, 535, 160, 88);
+    place (setOutButton, 460, 535, 160, 88);
     place (previewButton, 655, 535, 182, 122);
     place (stopButton, 850, 535, 168, 122);
     place (exportButton, 1040, 535, 405, 122);
 
-    // Utility/export controls remain available without disturbing the approved layout.
     place (snapButton, 88, 790, 105, 24);
     place (monoButton, 198, 790, 82, 24);
     place (bitDepthBox, 286, 786, 118, 30);
@@ -619,6 +674,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
                 fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
         }
     }
+    animationPhase += 0.105f;
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     stopButton.setButtonText (downloadInProgress ? "CANCEL DOWNLOAD" : "STOP");
@@ -626,8 +682,9 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     fetchUrlButton.setEnabled (! downloadInProgress);
     exportButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
-        ? juce::Colour::fromRGB (66, 94, 57) : juce::Colour::fromRGB (34, 48, 37));
+        ? juce::Colour (0xff42116d) : juce::Colour (0xff17243a));
     updateSelectionReadout();
+    repaint();
 }
 
 void SampleGrabberAudioProcessorEditor::chooseAudioFile()
