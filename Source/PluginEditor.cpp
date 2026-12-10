@@ -58,6 +58,15 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     snapButton.setToggleState (true, juce::dontSendNotification);
 
     addAndMakeVisible (bitDepthBox);
+    urlInput.setTooltip ("Paste a direct HTTP or HTTPS audio-file URL. Video and streaming pages are not supported.");
+    loadButton.setTooltip ("Load an audio file from your computer.");
+    fetchUrlButton.setTooltip ("Import audio from the direct URL above.");
+    previewButton.setTooltip ("Preview the selected IN / OUT region.");
+    stopButton.setTooltip ("Stop audio preview.");
+    exportButton.setTooltip ("Export the selected region and drag the resulting audio into your DAW.");
+    snapButton.setTooltip ("Align IN / OUT positions to the nearest zero crossing to reduce clicks.");
+    monoButton.setTooltip ("Export the selected audio as mono.");
+    bitDepthBox.setTooltip ("Choose the exported WAV bit depth.");
     bitDepthBox.addItem ("16-bit WAV", 16);
     bitDepthBox.addItem ("24-bit WAV", 24);
     bitDepthBox.addItem ("32-bit WAV", 32);
@@ -149,6 +158,34 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 
     // Keep every overlay aligned with the rendered chassis while resizing.
     g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
+
+    // Animated edge-light arcs and live pointer overlays on the four rendered metal encoders.
+    const std::array<juce::Point<float>, 4> knobCentres {{
+        { 274.0f, 318.0f }, { 274.0f, 446.0f }, { 1044.0f, 318.0f }, { 1044.0f, 446.0f }
+    }};
+    const auto knobValues = std::array<float, 4> {{
+        static_cast<float> (startSlider.getValue()),
+        static_cast<float> (endSlider.getValue()),
+        bitDepthBox.getSelectedId() == 16 ? 0.16f : (bitDepthBox.getSelectedId() == 32 ? 0.84f : 0.50f),
+        monoButton.getToggleState() ? 0.82f : 0.18f
+    }};
+    for (size_t i = 0; i < knobCentres.size(); ++i)
+    {
+        const auto centre = knobCentres[i];
+        const auto phase = animationPhase + static_cast<float> (i) * 1.35f;
+        const auto glow = 0.22f + 0.16f * (0.5f + 0.5f * std::sin (phase));
+        g.setColour ((i == 1 || i == 3 ? violet : cyan).withAlpha (glow));
+        juce::Path arc;
+        arc.addCentredArc (centre.x, centre.y, 61.0f, 61.0f, 0.0f,
+                           phase, phase + 1.05f, true);
+        g.strokePath (arc, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+        const auto angle = juce::degreesToRadians (-135.0f + 270.0f * knobValues[i]);
+        g.setColour (white.withAlpha (0.95f));
+        g.drawLine (centre.x, centre.y,
+                    centre.x + std::cos (angle) * 27.0f,
+                    centre.y + std::sin (angle) * 27.0f, 2.4f);
+    }
 
     // Functional display is composited into the physical glass screen.
     const juce::Rectangle<float> screen (392.0f, 250.0f, 536.0f, 236.0f);
@@ -302,6 +339,42 @@ void SampleGrabberAudioProcessorEditor::setSelectionFromWaveform (int x)
 
 void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 {
+    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
+    const auto sy = static_cast<float> (getHeight()) / 864.0f;
+    const auto logicalX = static_cast<float> (event.x) / sx;
+    const auto logicalY = static_cast<float> (event.y) / sy;
+    const auto nearKnob = [logicalX, logicalY] (float x, float y)
+    {
+        const auto dx = logicalX - x;
+        const auto dy = logicalY - y;
+        return dx * dx + dy * dy <= 54.0f * 54.0f;
+    };
+
+    if (nearKnob (274.0f, 318.0f))
+    {
+        draggingStartKnob = true;
+        lastKnobMouseY = event.y;
+        return;
+    }
+    if (nearKnob (274.0f, 446.0f))
+    {
+        draggingEndKnob = true;
+        lastKnobMouseY = event.y;
+        return;
+    }
+    if (nearKnob (1044.0f, 318.0f))
+    {
+        const auto next = bitDepthBox.getSelectedId() == 16 ? 24
+                        : (bitDepthBox.getSelectedId() == 24 ? 32 : 16);
+        bitDepthBox.setSelectedId (next);
+        return;
+    }
+    if (nearKnob (1044.0f, 446.0f))
+    {
+        monoButton.setToggleState (! monoButton.getToggleState(), juce::sendNotification);
+        return;
+    }
+
     const auto wave = getWaveformBounds();
     if (! audioProcessor.hasSourceAudio() || ! wave.contains (event.getPosition()))
         return;
@@ -310,7 +383,6 @@ void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event
     const auto endX = wave.getX() + juce::roundToInt (endSlider.getValue() * wave.getWidth());
     const auto distanceStart = std::abs (event.x - startX);
     const auto distanceEnd = std::abs (event.x - endX);
-
     draggingStart = distanceStart <= distanceEnd;
     draggingEnd = ! draggingStart;
     setSelectionFromWaveform (event.x);
@@ -318,6 +390,18 @@ void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event
 
 void SampleGrabberAudioProcessorEditor::mouseDrag (const juce::MouseEvent& event)
 {
+    if (draggingStartKnob || draggingEndKnob)
+    {
+        const auto delta = static_cast<double> (lastKnobMouseY - event.y) * 0.003;
+        lastKnobMouseY = event.y;
+        if (draggingStartKnob)
+            startSlider.setValue (juce::jlimit (0.0, endSlider.getValue() - 0.00001,
+                                                startSlider.getValue() + delta));
+        else
+            endSlider.setValue (juce::jlimit (startSlider.getValue() + 0.00001, 1.0,
+                                              endSlider.getValue() + delta));
+        return;
+    }
     if (draggingStart || draggingEnd)
         setSelectionFromWaveform (event.x);
 }
@@ -326,6 +410,8 @@ void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 {
     draggingStart = false;
     draggingEnd = false;
+    draggingStartKnob = false;
+    draggingEndKnob = false;
 }
 
 void SampleGrabberAudioProcessorEditor::timerCallback()
