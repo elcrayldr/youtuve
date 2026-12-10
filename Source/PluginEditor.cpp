@@ -285,7 +285,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     setResizable (true, true);
     setResizeLimits (960, 540, 1920, 1080);
 
-    juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &setInButton, &setOutButton, &previewButton, &stopButton, &exportButton };
+    juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &setInButton, &setOutButton, &previewButton, &stopButton, &exportButton, &settingsButton, &infoButton, &saveWavButton };
     for (auto* button : buttons)
         addAndMakeVisible (*button);
 
@@ -295,6 +295,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     downloadFormatBox.addItem ("WAV", 1);
     downloadFormatBox.addItem ("MP3", 2);
     downloadFormatBox.setSelectedId (1, juce::dontSendNotification);
+    downloadFormatBox.setTooltip ("Choose the downloaded audio format.");
     downloadFormatBox.setTooltip ("Download and convert audio to WAV or MP3 using yt-dlp and FFmpeg.");
     urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DE AUDIO O PÁGINA", juce::Colour::fromRGB (190, 196, 177));
     urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff071528));
@@ -331,9 +332,19 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     selectionInfo.setJustificationType (juce::Justification::centredRight);
     selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Kalam"));
 
+    addAndMakeVisible (zoomBox);
+    zoomBox.addItem ("1x", 1);
+    zoomBox.addItem ("2x", 2);
+    zoomBox.addItem ("4x", 4);
+    zoomBox.addItem ("8x", 8);
+    zoomBox.setSelectedId (1, juce::dontSendNotification);
+    zoomBox.setTooltip ("Zoom the waveform timeline. Drag the selection handles to set the region.");
+
     addAndMakeVisible (snapButton);
     addAndMakeVisible (monoButton);
     snapButton.setToggleState (true, juce::dontSendNotification);
+    snapButton.setTooltip ("Snap IN and OUT points to nearby zero crossings.");
+    monoButton.setTooltip ("Export the selected region as mono.");
 
     addAndMakeVisible (bitDepthBox);
     bitDepthBox.addItem ("16-bit WAV", 16);
@@ -371,7 +382,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
     for (auto* button : buttons)
         button->setLookAndFeel (&chalkLookAndFeel);
-    for (auto* combo : { &downloadFormatBox, &bitDepthBox })
+    for (auto* combo : { &downloadFormatBox, &bitDepthBox, &zoomBox })
         combo->setLookAndFeel (&chalkLookAndFeel);
     for (auto* toggle : { &snapButton, &monoButton })
         toggle->setLookAndFeel (&chalkLookAndFeel);
@@ -396,6 +407,33 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
 
     loadButton.onClick = [this] { chooseAudioFile(); };
+    fetchUrlButton.onClick = [this] { showDownloadDialog(); };
+    saveWavButton.onClick = [this] { exportSelectionAsWav(); };
+    settingsButton.onClick = [this]
+    {
+        settingsVisible = ! settingsVisible;
+        snapButton.setVisible (settingsVisible);
+        monoButton.setVisible (settingsVisible);
+        bitDepthBox.setVisible (settingsVisible);
+        repaint();
+    };
+    infoButton.onClick = [this]
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::InfoIcon,
+            "CRAY LDR — SAMPLE GRABBER",
+            "Audio capture, waveform selection and WAV export.\n\n"
+            "Drag IN and OUT markers to define the region. Use the zoom selector to inspect transients.\n"
+            "PREVIEW plays the selected region; DRAG TO DAW exports the region and starts a file drag.\n"
+            "The downloader uses yt-dlp, Deno and FFmpeg. Use only sources you are authorised to download.");
+    };
+    zoomBox.onChange = [this]
+    {
+        const auto centre = 0.5 * (startSlider.getValue() + endSlider.getValue());
+        waveformZoom = static_cast<double> (zoomBox.getSelectedId());
+        const auto visibleRange = 1.0 / waveformZoom;
+        waveformViewStart = juce::jlimit (0.0, 1.0 - visibleRange, centre - visibleRange * 0.5);
+        repaint();
+    };
     setInButton.onClick = [this]
     {
         const auto position = audioProcessor.getPlaybackPosition01();
@@ -406,7 +444,6 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         const auto position = audioProcessor.getPlaybackPosition01();
         endSlider.setValue (juce::jmax (position, startSlider.getValue() + 0.00001));
     };
-    fetchUrlButton.onClick = [this] { fetchDirectAudioUrl(); };
     previewButton.onClick = [this]
     {
         audioProcessor.startPreview (startSlider.getValue(), endSlider.getValue());
@@ -428,6 +465,11 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
     exportButton.setDragCallback ([this] { exportAndDrag(); });
 
+    snapButton.setVisible (false);
+    monoButton.setVisible (false);
+    bitDepthBox.setVisible (false);
+    urlInput.setVisible (false);
+    downloadFormatBox.setVisible (false);
     updateSelectionReadout();
     startTimerHz (30);
 }
