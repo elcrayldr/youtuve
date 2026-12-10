@@ -71,6 +71,8 @@ private:
     juce::TextButton fetchUrlButton { "DESCARGAR" };
     juce::TextEditor urlInput;
     juce::ComboBox downloadFormatBox;
+    juce::TextButton setInButton { "SET IN" };
+    juce::TextButton setOutButton { "SET OUT" };
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
     SampleGrabberExportButton exportButton { "DRAG TO DAW" };
