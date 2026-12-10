@@ -347,12 +347,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     {
         addAndMakeVisible (*label);
         label->setColour (juce::Label::textColourId, juce::Colour::fromRGB (235, 231, 210));
-        label->setFont (juce::FontOptions (12.0f).withName ("Kalam"));
+        label->setFont (juce::FontOptions (12.0f).withName ("Arial"));
     }
     startLabel.setText ("START", juce::dontSendNotification);
     endLabel.setText ("END", juce::dontSendNotification);
     selectionInfo.setJustificationType (juce::Justification::centredRight);
-    selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Kalam"));
+    selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Arial"));
 
     addAndMakeVisible (zoomBox);
     zoomBox.addItem ("1x", 1);
@@ -374,32 +374,32 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     bitDepthBox.addItem ("32-bit WAV", 32);
     bitDepthBox.setSelectedId (24);
 
-    const auto chalk = juce::Colour (0xffdcecff);
-    const auto board = juce::Colour (0xff071528);
+    const auto pale = juce::Colour (0xffdcecff);
+    const auto panel = juce::Colour (0xff071528);
     for (auto* button : buttons)
     {
-        button->setColour (juce::TextButton::buttonColourId, board.brighter (0.12f));
+        button->setColour (juce::TextButton::buttonColourId, panel.brighter (0.12f));
         button->setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff0a3b59));
-        button->setColour (juce::TextButton::textColourOffId, chalk);
-        button->setColour (juce::TextButton::textColourOnId, chalk);
+        button->setColour (juce::TextButton::textColourOffId, pale);
+        button->setColour (juce::TextButton::textColourOnId, pale);
         button->setLookAndFeel (nullptr);
     }
     for (auto* toggle : { &snapButton, &monoButton })
-        toggle->setColour (juce::ToggleButton::textColourId, chalk);
-    downloadFormatBox.setColour (juce::ComboBox::backgroundColourId, board);
-    downloadFormatBox.setColour (juce::ComboBox::textColourId, chalk);
-    downloadFormatBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
+        toggle->setColour (juce::ToggleButton::textColourId, pale);
+    downloadFormatBox.setColour (juce::ComboBox::backgroundColourId, panel);
+    downloadFormatBox.setColour (juce::ComboBox::textColourId, pale);
+    downloadFormatBox.setColour (juce::ComboBox::outlineColourId, pale.withAlpha (0.8f));
     bitDepthBox.setColour (juce::ComboBox::backgroundColourId, board);
     bitDepthBox.setColour (juce::ComboBox::textColourId, chalk);
     bitDepthBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
     for (auto* slider : { &startSlider, &endSlider })
     {
-        slider->setColour (juce::Slider::thumbColourId, chalk);
-        slider->setColour (juce::Slider::trackColourId, chalk.withAlpha (0.75f));
-        slider->setColour (juce::Slider::backgroundColourId, juce::Colour::fromRGB (15, 35, 25));
-        slider->setColour (juce::Slider::textBoxTextColourId, chalk);
-        slider->setColour (juce::Slider::textBoxBackgroundColourId, board);
-        slider->setColour (juce::Slider::textBoxOutlineColourId, chalk.withAlpha (0.7f));
+        slider->setColour (juce::Slider::thumbColourId, pale);
+        slider->setColour (juce::Slider::trackColourId, pale.withAlpha (0.75f));
+        slider->setColour (juce::Slider::backgroundColourId, panel);
+        slider->setColour (juce::Slider::textBoxTextColourId, pale);
+        slider->setColour (juce::Slider::textBoxBackgroundColourId, panel);
+        slider->setColour (juce::Slider::textBoxOutlineColourId, pale.withAlpha (0.7f));
     }
 
     for (auto* button : buttons)
@@ -707,18 +707,15 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         const auto& peaks = cachedWaveformPeaks;
         const auto mid = wave.getCentreY();
         const auto totalPeaks = peaks.size();
-        const auto firstPeak = juce::jlimit (0, juce::jmax (0, totalPeaks - 1),
-            juce::roundToInt (waveformViewStart * static_cast<double> (totalPeaks)));
-        constexpr int step = 1;
         for (int x = 0; x < juce::roundToInt (wave.getWidth()); ++x)
         {
-            const auto peakIndex = firstPeak + x * step;
-            if (peakIndex >= totalPeaks)
-                break;
+            const auto position = waveformViewStart
+                + (static_cast<double> (x) / wave.getWidth()) * visibleRange;
+            const auto peakIndex = juce::jlimit (0, juce::jmax (0, totalPeaks - 1),
+                juce::roundToInt (position * static_cast<double> (totalPeaks - 1)));
             const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (peakIndex));
             const auto h = juce::jmax (1.0f, peak * wave.getHeight() * 0.43f);
             const auto px = wave.getX() + static_cast<float> (x);
-            const auto position = waveformViewStart + (static_cast<double> (x) / wave.getWidth()) * visibleRange;
             const auto selected = position >= start && position <= end;
             const auto colour = selected ? cyan : violet;
             g.setColour (colour.withAlpha (selected ? 0.94f : 0.72f));
