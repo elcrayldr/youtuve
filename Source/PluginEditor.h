@@ -45,6 +45,9 @@ private:
     juce::File lastExportedFile;
     bool draggingStart = false;
     bool draggingEnd = false;
+    bool draggingStartKnob = false;
+    bool draggingEndKnob = false;
+    int lastKnobMouseY = 0;
     float animationPhase = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SampleGrabberAudioProcessorEditor)
