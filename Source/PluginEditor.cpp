@@ -125,7 +125,10 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    return { 410, 343, 505, 68 };
+    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
+    const auto sy = static_cast<float> (getHeight()) / 864.0f;
+    return { juce::roundToInt (410.0f * sx), juce::roundToInt (343.0f * sy),
+             juce::roundToInt (505.0f * sx), juce::roundToInt (68.0f * sy) };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
@@ -143,6 +146,9 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                            juce::RectanglePlacement::stretchToFit);
     else
         g.fillAll (juce::Colour::fromRGB (5, 8, 13));
+
+    // Keep every overlay aligned with the rendered chassis while resizing.
+    g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
 
     // Functional display is composited into the physical glass screen.
     const juce::Rectangle<float> screen (392.0f, 250.0f, 536.0f, 236.0f);
@@ -236,7 +242,14 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 }
 void SampleGrabberAudioProcessorEditor::resized()
 {
-    const auto width = getWidth();
+    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
+    const auto sy = static_cast<float> (getHeight()) / 864.0f;
+    const auto place = [sx, sy] (juce::Component& component, int x, int y, int width, int height)
+    {
+        component.setBounds (juce::roundToInt (x * sx), juce::roundToInt (y * sy),
+                             juce::roundToInt (width * sx), juce::roundToInt (height * sy));
+    };
+
     loadButton.setButtonText ("OPEN FILE");
     fetchUrlButton.setButtonText ("IMPORT URL");
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW");
@@ -244,27 +257,22 @@ void SampleGrabberAudioProcessorEditor::resized()
     exportButton.setButtonText ("EXPORT + DRAG");
 
     // Controls are positioned inside the 3D rack's central glass display.
-    urlInput.setBounds (410, 281, 410, 27);
-    fetchUrlButton.setBounds (826, 281, 94, 27);
-    loadButton.setBounds (410, 311, 112, 23);
-    fileLabel.setBounds (530, 311, 390, 23);
+    place (urlInput, 410, 281, 410, 27);
+    place (fetchUrlButton, 826, 281, 94, 27);
+    place (loadButton, 410, 311, 112, 23);
+    place (fileLabel, 530, 311, 390, 23);
 
     startLabel.setVisible (false);
     endLabel.setVisible (false);
     startSlider.setVisible (false);
     endSlider.setVisible (false);
-    selectionInfo.setBounds (410, 422, 510, 15);
-
-    snapButton.setBounds (410, 443, 105, 20);
-    monoButton.setBounds (518, 443, 62, 20);
-    bitDepthBox.setBounds (586, 442, 122, 22);
-
-    previewButton.setBounds (410, 462, 125, 22);
-    stopButton.setBounds (541, 462, 76, 22);
-    exportButton.setBounds (623, 462, 160, 22);
-
-    // Keep the 3D chassis filling the plugin at every supported window size.
-    juce::ignoreUnused (width);
+    place (selectionInfo, 410, 422, 510, 15);
+    place (snapButton, 410, 443, 105, 20);
+    place (monoButton, 518, 443, 62, 20);
+    place (bitDepthBox, 586, 442, 122, 22);
+    place (previewButton, 410, 462, 125, 22);
+    place (stopButton, 541, 462, 76, 22);
+    place (exportButton, 623, 462, 160, 22);
 }
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
