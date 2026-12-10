@@ -566,8 +566,10 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     for (int channel = 0; channel < 2; ++channel)
     {
         const auto x = channel == 0 ? 48.0f : 1452.0f;
-        const auto peak = audioProcessor.getOutputPeak (channel);
-        const auto lit = juce::jlimit (0, 12, static_cast<int> (std::ceil (peak * 12.0f)));
+        const auto peak = juce::jmax (audioProcessor.getOutputPeak (channel), 0.001f);
+        const auto peakDb = 20.0f * std::log10 (peak);
+        const auto meterPosition = juce::jlimit (0.0f, 1.0f, (peakDb + 60.0f) / 60.0f);
+        const auto lit = juce::jlimit (0, 12, static_cast<int> (std::ceil (meterPosition * 12.0f)));
         for (int n = 0; n < 12; ++n)
         {
             const auto y = 454.0f - n * 18.0f;
