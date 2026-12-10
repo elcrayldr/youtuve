@@ -24,10 +24,26 @@ jobs:
       - name: Build VST3
         run: cmake --build build --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel
 
+      - name: Normalize and validate VST3 metadata
+        shell: pwsh
+        run: |
+          $bundle = "build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3"
+          $moduleInfo = Join-Path $bundle "Contents/Resources/moduleinfo.json"
+          if (!(Test-Path $moduleInfo)) { throw "VST3 moduleinfo.json not found: $moduleInfo" }
+          $raw = Get-Content -LiteralPath $moduleInfo -Raw
+          $normalized = [regex]::Replace($raw, ',(?=\s*[}\]])', '')
+          $metadata = $normalized | ConvertFrom-Json -ErrorAction Stop
+          if ($metadata.Name -ne "CRAY LDR Sample Grabber") { throw "Unexpected VST3 name in moduleinfo.json" }
+          if (-not ($metadata.Classes | Where-Object { $_.Category -eq "Audio Module Class" -and $_.Name -eq "CRAY LDR Sample Grabber" })) { throw "VST3 audio module class missing" }
+          Set-Content -LiteralPath $moduleInfo -Value $normalized -Encoding utf8NoBOM
+          $binary = Join-Path $bundle "Contents/x86_64-win/CRAY LDR Sample Grabber.vst3"
+          if (!(Test-Path $binary)) { throw "Windows x64 VST3 binary not found: $binary" }
+          if ((Get-Item -LiteralPath $binary).Length -lt 100000) { throw "VST3 binary is unexpectedly small" }
+
       - name: Upload VST3 artifact
         uses: actions/upload-artifact@v4
         with:
           name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-VST3
-          path: build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/
+          path: build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3/
           if-no-files-found: error
           retention-days: 14
