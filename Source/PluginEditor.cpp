@@ -209,8 +209,8 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 
     if (audioProcessor.hasSourceAudio())
     {
-        const auto startX = wave.getX() + startSlider.getValue() * wave.getWidth();
-        const auto endX = wave.getX() + endSlider.getValue() * wave.getWidth();
+        const auto startX = wave.getX() + static_cast<float> (startSlider.getValue()) * wave.getWidth();
+        const auto endX = wave.getX() + static_cast<float> (endSlider.getValue()) * wave.getWidth();
         g.setColour (cyan.withAlpha (0.10f));
         g.fillRect (juce::Rectangle<float> (startX, wave.getY(), juce::jmax (1.0f, endX - startX), wave.getHeight()));
         const auto peaks = audioProcessor.getWaveformPeaks (juce::jmax (1, juce::roundToInt (wave.getWidth())));
