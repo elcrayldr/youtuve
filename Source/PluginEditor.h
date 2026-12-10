@@ -108,7 +108,8 @@ private:
     double waveformViewStart = 0.0;
     bool settingsVisible = false;
     juce::Array<float> cachedWaveformPeaks;
-    int cachedWaveformZoom = 0;
+    float meterLeft = 0.0f;
+    float meterRight = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SampleGrabberAudioProcessorEditor)
 };
