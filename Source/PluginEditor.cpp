@@ -310,9 +310,16 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 {
     auto& cyberpunkLookAndFeel = getCyberpunkLookAndFeel();
     setSize (1152, 648);
-    getConstrainer()->setFixedAspectRatio (16.0 / 9.0);
+
+    // AudioProcessorEditor does not guarantee a constrainer before resizing is enabled.
+    // The previous order dereferenced getConstrainer() while it could still be null,
+    // crashing FL Studio as soon as it created the editor.
     setResizable (true, true);
-    setResizeLimits (960, 540, 1920, 1080);
+    if (auto* constrainer = getConstrainer())
+    {
+        constrainer->setFixedAspectRatio (16.0 / 9.0);
+        setResizeLimits (960, 540, 1920, 1080);
+    }
 
     juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &setInButton, &setOutButton, &previewButton, &stopButton, &exportButton, &settingsButton, &infoButton, &saveWavButton };
     for (auto* button : buttons)
