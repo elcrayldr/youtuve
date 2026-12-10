@@ -560,7 +560,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         juce::Colour (0xff02050c), 1536.0f, 864.0f, false));
     g.fillRect (0, 0, 1536, 864);
 
-    // DIAGNOSTIC STAGE 0: background and transform only.
+    // DIAGNOSTIC STAGE 0: background and transform only; no custom geometry.
     return;
 
     // Dark titanium chassis with chamfered corners and a machined double edge.
