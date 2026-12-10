@@ -597,6 +597,15 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                 466, 706, 540, 28, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xff15243b));
     g.fillRoundedRectangle (466, 744, 560, 22, 11);
+    const auto progress = downloadInProgress ? downloadProgress
+        : (audioProcessor.hasSourceAudio() ? 1.0f : 0.0f);
+    if (progress > 0.0f)
+    {
+        g.setColour (cyan.withAlpha (0.22f));
+        g.fillRoundedRectangle (466, 744, 560.0f * progress, 22, 11);
+        g.setColour (cyan.withAlpha (0.95f));
+        g.fillRoundedRectangle (466, 751, 560.0f * progress, 8, 4);
+    }
     g.setColour (cyan.withAlpha (0.72f));
     g.drawRoundedRectangle (466, 744, 560, 22, 11, 1.4f);
     g.setColour (pale.withAlpha (0.45f));
@@ -724,6 +733,18 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
         if (output.isNotEmpty())
         {
             downloadOutput += output;
+            const auto percentPosition = output.lastIndexOfChar ('%');
+            if (percentPosition > 0)
+            {
+                const auto lineStart = output.substring (0, percentPosition).lastIndexOfChar ('\n');
+                auto percentText = output.substring (lineStart + 1, percentPosition).trim();
+                const auto lastSpace = percentText.lastIndexOfChar (' ');
+                if (lastSpace >= 0)
+                    percentText = percentText.substring (lastSpace + 1);
+                const auto percent = percentText.getFloatValue();
+                if (percent >= 0.0f && percent <= 100.0f)
+                    downloadProgress = percent / 100.0f;
+            }
             const auto lines = juce::StringArray::fromLines (output.trim());
             if (! lines.isEmpty())
                 fileLabel.setText (lines[lines.size() - 1].trim().substring (0, 150), juce::dontSendNotification);
@@ -743,7 +764,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
                 fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
         }
     }
-    animationPhase += 0.105f;
+    animationPhase = std::fmod (animationPhase + 0.105f, juce::MathConstants<float>::twoPi);
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     stopButton.setButtonText (downloadInProgress ? "CANCEL DOWNLOAD" : "STOP");
@@ -815,6 +836,7 @@ bool SampleGrabberAudioProcessorEditor::startMediaDownload (const juce::String& 
     const auto outputBase = downloads.getChildFile ("CRAY_SG_" + unique);
     downloadOutputFile = downloads.getChildFile ("CRAY_SG_" + unique + "." + format);
     downloadOutput.clear();
+    downloadProgress = 0.0f;
     downloadCancelRequested = false;
 
     juce::StringArray args {
@@ -856,6 +878,7 @@ void SampleGrabberAudioProcessorEditor::finishMediaDownload()
     if (downloadCancelRequested)
     {
         downloadOutputFile.deleteFile();
+        downloadProgress = 0.0f;
         downloadFailed = false;
         fileLabel.setText ("Download cancelled", juce::dontSendNotification);
         return;
@@ -868,6 +891,7 @@ void SampleGrabberAudioProcessorEditor::finishMediaDownload()
         audioProcessor.setSelection (0.0, 1.0);
         updateSelectionReadout();
         downloadFailed = false;
+        downloadProgress = 1.0f;
         fileLabel.setText (audioProcessor.getLoadedFileName(), juce::dontSendNotification);
         repaint();
         return;
