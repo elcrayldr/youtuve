@@ -183,7 +183,12 @@ public:
 };
 
 ChalkLookAndFeel chalkLookAndFeel;
-const juce::Image crayLdrLogo = createCrayLdrLogo();
+const juce::Image& getCrayLdrLogo()
+{
+    // Decode on first editor paint, not during DLL static initialization.
+    static const juce::Image logo = createCrayLdrLogo();
+    return logo;
+}
 
 #if JUCE_WINDOWS
 juce::File getSampleGrabberModuleDirectory()
@@ -451,11 +456,12 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     panel (1090, 680, 356, 136, violet);
 
     // Original CRAY LDR logo cropped directly from the approved artwork.
-    if (crayLdrLogo.isValid())
+    const auto& logo = getCrayLdrLogo();
+    if (logo.isValid())
     {
         g.setColour (juce::Colours::white.withAlpha (0.92f));
-        g.drawImage (crayLdrLogo, 91, 40, 282, 126, 0, 0,
-                     crayLdrLogo.getWidth(), crayLdrLogo.getHeight());
+        g.drawImage (logo, 91, 40, 282, 126, 0, 0,
+                     logo.getWidth(), logo.getHeight());
     }
     g.setColour (pale);
     g.setFont (juce::FontOptions (38.0f, juce::Font::bold));
