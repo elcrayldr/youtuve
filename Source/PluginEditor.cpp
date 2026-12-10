@@ -572,9 +572,11 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     chassis.lineTo (12.0f, 46.0f);
     chassis.closeSubPath();
 
-    // DIAGNOSTIC STAGE 1B: render only the translated chassis shadow.
+    // DIAGNOSTIC STAGE 1C: render the translated shadow and a solid chassis fill.
     g.setColour (juce::Colour (0xff000208));
     g.fillPath (chassis, juce::AffineTransform::translation (0.0f, 8.0f));
+    g.setColour (juce::Colour (0xff526984));
+    g.fillPath (chassis);
     return;
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff526984), 0.0f, 0.0f,
         juce::Colour (0xff07101e), 1536.0f, 864.0f, false));
