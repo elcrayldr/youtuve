@@ -26,6 +26,7 @@ private:
     juce::Rectangle<int> getWaveformBounds() const;
 
     SampleGrabberAudioProcessor& audioProcessor;
+    juce::Image rackImage;
     juce::TextButton loadButton { "OPEN AUDIO" };
     juce::TextButton fetchUrlButton { "IMPORT URL" };
     juce::TextEditor urlInput;
