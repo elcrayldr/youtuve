@@ -580,7 +580,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         }
         g.setColour (pale);
         g.setFont (juce::FontOptions (18.0f, juce::Font::bold));
-        g.drawText (channel == 0 ? "L" : "R", static_cast<int> (x - 3), 462, 30, 25,
+        g.drawText (channel == 0 ? "L" : "R", static_cast<int> (x - 3), 476, 30, 25,
                     juce::Justification::centred);
     }
 
@@ -612,7 +612,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (466, 744, 560, 22, 11, 1.4f);
     g.setColour (pale.withAlpha (0.45f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("CRAY LDR  •  SAMPLE GRABBER", 470, 782, 540, 20, juce::Justification::centredLeft);
+
 }
 void SampleGrabberAudioProcessorEditor::resized()
 {
@@ -633,7 +633,7 @@ void SampleGrabberAudioProcessorEditor::resized()
     exportButton.setButtonText ("DRAG TO DAW");
 
     place (loadButton, 82, 704, 126, 88);
-    place (fileLabel, 215, 704, 190, 90);
+    place (fileLabel, 174, 722, 228, 24);
     place (urlInput, 430, 214, 520, 34);
     place (downloadFormatBox, 958, 214, 92, 34);
     place (fetchUrlButton, 1058, 210, 170, 42);
@@ -647,6 +647,7 @@ void SampleGrabberAudioProcessorEditor::resized()
     place (monoButton, 198, 790, 82, 24);
     place (bitDepthBox, 286, 786, 118, 30);
     place (selectionInfo, 440, 780, 600, 24);
+    selectionInfo.setVisible (false);
     startLabel.setVisible (false);
     endLabel.setVisible (false);
     startSlider.setVisible (false);
@@ -773,6 +774,8 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     stopButton.setEnabled (downloadInProgress || audioProcessor.isPreviewing());
     fetchUrlButton.setEnabled (! downloadInProgress);
     exportButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
+    setInButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
+    setOutButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
         ? juce::Colour (0xff42116d) : juce::Colour (0xff17243a));
     updateSelectionReadout();
