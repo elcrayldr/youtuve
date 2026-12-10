@@ -498,7 +498,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     downloadFormatBox.setVisible (false);
     refreshWaveformCache();
     updateSelectionReadout();
-    startTimerHz (30);
+    startTimerHz (60);
 }
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
@@ -780,7 +780,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     for (int channel = 0; channel < 2; ++channel)
     {
         const auto x = channel == 0 ? 48.0f : 1452.0f;
-        const auto peak = juce::jmax (audioProcessor.getOutputPeak (channel), 0.000001f);
+        const auto peak = juce::jmax (channel == 0 ? meterLeft : meterRight, 0.000001f);
         const auto peakDb = 20.0f * std::log10 (peak);
         const auto meterPosition = juce::jlimit (0.0f, 1.0f, (peakDb + 60.0f) / 60.0f);
         const auto lit = juce::jlimit (0, 12, static_cast<int> (std::ceil (meterPosition * 12.0f)));
@@ -901,7 +901,6 @@ void SampleGrabberAudioProcessorEditor::refreshWaveformCache()
 {
     const auto points = 1236 * juce::jmax (1, static_cast<int> (waveformZoom));
     cachedWaveformPeaks = audioProcessor.getWaveformPeaks (points);
-    cachedWaveformZoom = static_cast<int> (waveformZoom);
 }
 
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
@@ -1029,7 +1028,9 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
                 fileLabel.setText (name.isNotEmpty() ? name : "No audio loaded", juce::dontSendNotification);
         }
     }
-    animationPhase = std::fmod (animationPhase + 0.105f, juce::MathConstants<float>::twoPi);
+    meterLeft = juce::jmax (audioProcessor.getOutputPeak (0), meterLeft * 0.92f);
+    meterRight = juce::jmax (audioProcessor.getOutputPeak (1), meterRight * 0.92f);
+    animationPhase = std::fmod (animationPhase + 0.0525f, juce::MathConstants<float>::twoPi);
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING" : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     stopButton.setButtonText (downloadInProgress ? "CANCEL DOWNLOAD" : "STOP");
@@ -1041,7 +1042,6 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     setOutButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
         ? juce::Colour (0xff42116d) : juce::Colour (0xff17243a));
-    updateSelectionReadout();
     repaint();
 }
 
