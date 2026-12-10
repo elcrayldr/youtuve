@@ -711,6 +711,8 @@ SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
 {
     for (auto* component : { static_cast<juce::Component*> (&loadButton),
                              static_cast<juce::Component*> (&fetchUrlButton),
+                             static_cast<juce::Component*> (&setInButton),
+                             static_cast<juce::Component*> (&setOutButton),
                              static_cast<juce::Component*> (&previewButton),
                              static_cast<juce::Component*> (&stopButton),
                              static_cast<juce::Component*> (&exportButton),
