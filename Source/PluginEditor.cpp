@@ -454,6 +454,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         waveformZoom = static_cast<double> (zoomBox.getSelectedId());
         const auto visibleRange = 1.0 / waveformZoom;
         waveformViewStart = juce::jlimit (0.0, 1.0 - visibleRange, centre - visibleRange * 0.5);
+        refreshWaveformCache();
         repaint();
     };
     setInButton.onClick = [this]
@@ -495,6 +496,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     bitDepthBox.setVisible (false);
     urlInput.setVisible (false);
     downloadFormatBox.setVisible (false);
+    refreshWaveformCache();
     updateSelectionReadout();
     startTimerHz (30);
 }
@@ -702,12 +704,12 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
             g.fillRect (visibleLeft, wave.getY() + 2.0f, visibleRight - visibleLeft, wave.getHeight() - 4.0f);
         }
 
-        const auto peaks = audioProcessor.getWaveformPeaks (wave.getWidth() * static_cast<int> (waveformZoom));
+        const auto& peaks = cachedWaveformPeaks;
         const auto mid = wave.getCentreY();
         const auto totalPeaks = peaks.size();
         const auto firstPeak = juce::jlimit (0, juce::jmax (0, totalPeaks - 1),
             juce::roundToInt (waveformViewStart * static_cast<double> (totalPeaks)));
-        const auto step = juce::jmax (1, static_cast<int> (waveformZoom));
+        constexpr int step = 1;
         for (int x = 0; x < juce::roundToInt (wave.getWidth()); ++x)
         {
             const auto peakIndex = firstPeak + x * step;
@@ -898,6 +900,13 @@ void SampleGrabberAudioProcessorEditor::resized()
     bitDepthBox.setVisible (settingsVisible);
 }
 
+void SampleGrabberAudioProcessorEditor::refreshWaveformCache()
+{
+    const auto points = 1236 * juce::jmax (1, static_cast<int> (waveformZoom));
+    cachedWaveformPeaks = audioProcessor.getWaveformPeaks (points);
+    cachedWaveformZoom = static_cast<int> (waveformZoom);
+}
+
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
     const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
@@ -1066,6 +1075,7 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
             safeThis->waveformZoom = 1.0;
             safeThis->waveformViewStart = 0.0;
             safeThis->zoomBox.setSelectedId (1, juce::dontSendNotification);
+            safeThis->refreshWaveformCache();
             safeThis->updateSelectionReadout();
             safeThis->repaint();
         });
@@ -1157,6 +1167,7 @@ void SampleGrabberAudioProcessorEditor::finishMediaDownload()
         waveformZoom = 1.0;
         waveformViewStart = 0.0;
         zoomBox.setSelectedId (1, juce::dontSendNotification);
+        refreshWaveformCache();
         updateSelectionReadout();
         downloadFailed = false;
         downloadProgress = 1.0f;
