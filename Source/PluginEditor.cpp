@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include <BinaryData.h>
 #include <cmath>
 #include <array>
 #include <thread>
@@ -7,9 +8,10 @@
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    setSize (1040, 700);
+    rackImage = juce::ImageCache::getFromMemory (BinaryData::CRAY_LDR_SAMPLE_GRABBER_FRONT_png, BinaryData::CRAY_LDR_SAMPLE_GRABBER_FRONT_pngSize);
+    setSize (1536, 864);
     setResizable (true, true);
-    setResizeLimits (860, 650, 1600, 1100);
+    setResizeLimits (1200, 675, 1920, 1080);
 
     for (auto* button : { &loadButton, &fetchUrlButton, &previewButton, &stopButton, &exportButton })
         addAndMakeVisible (*button);
@@ -123,95 +125,82 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    return { 36, 285, getWidth() - 72, 180 };
+    return { 410, 343, 505, 68 };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 {
     const auto w = static_cast<float> (getWidth());
     const auto h = static_cast<float> (getHeight());
-    const auto panel = juce::Colour::fromRGB (18, 23, 31);
-    const auto panel2 = juce::Colour::fromRGB (25, 33, 44);
     const auto cyan = juce::Colour::fromRGB (62, 226, 218);
     const auto violet = juce::Colour::fromRGB (126, 104, 255);
     const auto white = juce::Colour::fromRGB (235, 243, 250);
-    const auto muted = juce::Colour::fromRGB (137, 153, 170);
+    const auto muted = juce::Colour::fromRGB (151, 169, 186);
 
-    g.fillAll (juce::Colour::fromRGB (8, 11, 17));
-    g.setGradientFill (juce::ColourGradient (juce::Colour::fromRGB (22, 31, 45), 0.0f, 0.0f,
-                                              juce::Colour::fromRGB (8, 12, 19), w, h, false));
-    g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (8.0f), 18.0f);
+    // Pre-rendered 3D rack chassis from the approved Blender scene.
+    if (rackImage.isValid())
+        g.drawImageWithin (rackImage, 0, 0, getWidth(), getHeight(),
+                           juce::RectanglePlacement::stretchToFit);
+    else
+        g.fillAll (juce::Colour::fromRGB (5, 8, 13));
 
-    // Fine technical grid and restrained ambient lighting.
+    // Functional display is composited into the physical glass screen.
+    const juce::Rectangle<float> screen (392.0f, 250.0f, 536.0f, 236.0f);
+    g.setColour (juce::Colour (0xE9080D14));
+    g.fillRoundedRectangle (screen, 9.0f);
+    g.setColour (cyan.withAlpha (0.50f));
+    g.drawRoundedRectangle (screen, 9.0f, 1.0f);
+
+    // Screen glass, subtle scan grid and animated energy line.
     g.setColour (cyan.withAlpha (0.035f));
-    for (int x = 18; x < getWidth(); x += 28)
-        g.drawVerticalLine (x, 12.0f, h - 12.0f);
-    for (int y = 18; y < getHeight(); y += 28)
-        g.drawHorizontalLine (y, 12.0f, w - 12.0f);
-    g.setColour (cyan.withAlpha (0.055f));
-    g.fillEllipse (w - 290.0f, -115.0f, 360.0f, 280.0f);
-    g.setColour (violet.withAlpha (0.045f));
-    g.fillEllipse (-150.0f, h - 250.0f, 390.0f, 300.0f);
+    for (int x = 0; x < 18; ++x)
+        g.drawVerticalLine (410 + x * 29, 260.0f, 477.0f);
+    for (int y = 0; y < 8; ++y)
+        g.drawHorizontalLine (266 + y * 29, 402.0f, 918.0f);
+    const auto sweepX = 405.0f + (0.5f + 0.5f * std::sin (animationPhase * 0.7f)) * 510.0f;
+    g.setColour (cyan.withAlpha (0.12f));
+    g.drawLine (sweepX, 260.0f, sweepX, 477.0f, 1.0f);
 
-    // Header panel.
-    auto header = juce::Rectangle<float> (22.0f, 18.0f, w - 44.0f, 86.0f);
-    g.setColour (panel2.withAlpha (0.96f));
-    g.fillRoundedRectangle (header, 12.0f);
-    g.setColour (cyan.withAlpha (0.65f));
-    g.drawRoundedRectangle (header, 12.0f, 1.0f);
     g.setColour (white);
-    g.setFont (juce::FontOptions (27.0f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("CRAY LDR", 42, 30, 250, 34, juce::Justification::left);
+    g.setFont (juce::FontOptions (17.0f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("CRAY LDR", 410, 256, 150, 22, juce::Justification::left);
     g.setColour (cyan);
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("SAMPLE GRABBER  /  AUDIO WORKSTATION", 44, 67, 390, 18,
-                juce::Justification::left);
-    g.setColour (muted);
-    g.setFont (juce::FontOptions (10.0f).withName ("Segoe UI"));
-    g.drawText ("REAL-TIME REGION EDITOR", getWidth() - 280, 43, 220, 18,
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("SAMPLE GRABBER  /  DIGITAL AUDIO SYSTEM", 565, 260, 340, 16,
                 juce::Justification::right);
-    const auto pulse = 0.45f + 0.25f * std::sin (animationPhase);
+    const auto pulse = 0.45f + 0.35f * std::sin (animationPhase);
     g.setColour (cyan.withAlpha (pulse));
-    g.fillEllipse (w - 49.0f, 47.0f, 8.0f, 8.0f);
+    g.fillEllipse (908.0f, 263.0f, 6.0f, 6.0f);
 
-    // Import and source status surfaces.
-    auto sourceCard = juce::Rectangle<float> (22.0f, 116.0f, w - 44.0f, 116.0f);
-    g.setColour (panel.withAlpha (0.98f));
-    g.fillRoundedRectangle (sourceCard, 11.0f);
-    g.setColour (white.withAlpha (0.10f));
-    g.drawRoundedRectangle (sourceCard, 11.0f, 1.0f);
-    g.setColour (cyan);
-    g.setFont (juce::FontOptions (10.0f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("01  /  SOURCE INPUT", 40, 128, 230, 18, juce::Justification::left);
     g.setColour (muted);
-    g.setFont (juce::FontOptions (10.0f).withName ("Segoe UI"));
-    g.drawText ("Load a local audio file or paste a direct audio URL. Video pages are not supported.",
-                40, 150, getWidth() - 80, 18, juce::Justification::left);
+    g.setFont (juce::FontOptions (8.5f).withName ("Segoe UI"));
+    g.drawText ("SOURCE INPUT  /  LOCAL FILE OR DIRECT AUDIO URL",
+                410, 329, 500, 12, juce::Justification::left);
 
-    // Waveform editor surface.
     const auto wave = getWaveformBounds().toFloat();
-    g.setColour (juce::Colour::fromRGB (10, 16, 25));
-    g.fillRoundedRectangle (wave, 9.0f);
+    g.setColour (juce::Colour::fromRGB (5, 10, 16).withAlpha (0.96f));
+    g.fillRoundedRectangle (wave, 5.0f);
     g.setColour (cyan.withAlpha (0.24f));
-    g.drawRoundedRectangle (wave, 9.0f, 1.0f);
+    g.drawRoundedRectangle (wave, 5.0f, 1.0f);
+
     for (int division = 1; division < 10; ++division)
     {
         const auto x = wave.getX() + wave.getWidth() * division / 10.0f;
-        g.setColour (white.withAlpha (0.065f));
-        g.drawVerticalLine (juce::roundToInt (x), wave.getY() + 8.0f, wave.getBottom() - 8.0f);
+        g.setColour (white.withAlpha (0.07f));
+        g.drawVerticalLine (juce::roundToInt (x), wave.getY() + 4.0f, wave.getBottom() - 4.0f);
     }
-    for (int division = 1; division < 4; ++division)
+    for (int division = 1; division < 3; ++division)
     {
-        const auto y = wave.getY() + wave.getHeight() * division / 4.0f;
-        g.setColour (white.withAlpha (0.045f));
-        g.drawHorizontalLine (juce::roundToInt (y), wave.getX() + 8.0f, wave.getRight() - 8.0f);
+        const auto y = wave.getY() + wave.getHeight() * division / 3.0f;
+        g.setColour (white.withAlpha (0.05f));
+        g.drawHorizontalLine (juce::roundToInt (y), wave.getX() + 4.0f, wave.getRight() - 4.0f);
     }
 
     if (audioProcessor.hasSourceAudio())
     {
         const auto startX = wave.getX() + static_cast<float> (startSlider.getValue()) * wave.getWidth();
         const auto endX = wave.getX() + static_cast<float> (endSlider.getValue()) * wave.getWidth();
-        g.setColour (cyan.withAlpha (0.10f));
+        g.setColour (cyan.withAlpha (0.12f));
         g.fillRect (juce::Rectangle<float> (startX, wave.getY(), juce::jmax (1.0f, endX - startX), wave.getHeight()));
         const auto peaks = audioProcessor.getWaveformPeaks (juce::jmax (1, juce::roundToInt (wave.getWidth())));
         const auto mid = wave.getCentreY();
@@ -220,87 +209,63 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
             const auto peak = juce::jlimit (0.0f, 1.0f, peaks.getReference (x));
             const auto amplitude = juce::jmax (1.0f, peak * wave.getHeight() * 0.43f);
             const auto px = wave.getX() + static_cast<float> (x);
-            g.setColour (cyan.withAlpha (0.35f));
-            g.drawLine (px, mid - amplitude - 1.0f, px, mid + amplitude + 1.0f, 3.0f);
+            g.setColour (cyan.withAlpha (0.40f));
+            g.drawLine (px, mid - amplitude - 1.0f, px, mid + amplitude + 1.0f, 2.2f);
             g.setColour (white.withAlpha (0.92f));
-            g.drawLine (px, mid - amplitude, px, mid + amplitude, 1.0f);
+            g.drawLine (px, mid - amplitude, px, mid + amplitude, 0.8f);
         }
-        g.setColour (violet.withAlpha (0.95f));
-        g.drawLine (startX, wave.getY() + 3.0f, startX, wave.getBottom() - 3.0f, 2.0f);
-        g.setColour (cyan);
-        g.drawLine (endX, wave.getY() + 3.0f, endX, wave.getBottom() - 3.0f, 2.0f);
         g.setColour (violet);
-        g.fillRoundedRectangle (startX - 4.0f, wave.getY() + 8.0f, 8.0f, 18.0f, 3.0f);
+        g.drawLine (startX, wave.getY() + 2.0f, startX, wave.getBottom() - 2.0f, 2.0f);
         g.setColour (cyan);
-        g.fillRoundedRectangle (endX - 4.0f, wave.getY() + 8.0f, 8.0f, 18.0f, 3.0f);
+        g.drawLine (endX, wave.getY() + 2.0f, endX, wave.getBottom() - 2.0f, 2.0f);
     }
     else
     {
         g.setColour (muted.withAlpha (0.9f));
-        g.setFont (juce::FontOptions (13.0f).withName ("Segoe UI"));
-        g.drawText ("NO AUDIO LOADED  —  OPEN FILE OR IMPORT A DIRECT AUDIO URL",
+        g.setFont (juce::FontOptions (9.5f).withName ("Segoe UI"));
+        g.drawText ("NO AUDIO LOADED  /  OPEN FILE OR IMPORT A DIRECT AUDIO URL",
                     wave.toNearestInt(), juce::Justification::centred);
-        g.setColour (cyan.withAlpha (0.18f));
-        const auto cx = wave.getCentreX();
-        const auto cy = wave.getCentreY();
-        g.drawEllipse (cx - 28.0f, cy - 28.0f, 56.0f, 56.0f, 1.2f);
-        g.drawLine (cx - 13.0f, cy, cx + 13.0f, cy, 1.2f);
-        g.drawLine (cx, cy - 13.0f, cx, cy + 13.0f, 1.2f);
     }
 
-    // Section labels and footer guidance.
-    g.setColour (white);
-    g.setFont (juce::FontOptions (10.0f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("02  /  WAVEFORM & REGION", 36, 238, 260, 18, juce::Justification::left);
     g.setColour (muted);
-    g.setFont (juce::FontOptions (9.5f).withName ("Segoe UI"));
-    g.drawText ("Drag the IN / OUT handles to define the exact region. SNAP ZERO aligns to a zero crossing.",
-                36, 258, getWidth() - 72, 17, juce::Justification::left);
-    g.setColour (cyan.withAlpha (0.75f));
-    g.drawLine (36.0f, h - 34.0f, w - 36.0f, h - 34.0f, 1.0f);
-    g.setColour (muted);
-    g.setFont (juce::FontOptions (9.0f).withName ("Segoe UI"));
-    g.drawText ("CRAY LDR  •  SAMPLE GRABBER  •  PRECISION AUDIO WORKFLOW",
-                36, getHeight() - 27, getWidth() - 72, 16, juce::Justification::centred);
+    g.setFont (juce::FontOptions (8.0f).withName ("Segoe UI"));
+    g.drawText ("IN / OUT REGION  •  DRAG THE WAVEFORM HANDLES  •  SNAP ZERO = ZERO-CROSSING ALIGNMENT",
+                410, 415, 510, 12, juce::Justification::left);
+    g.setColour (cyan.withAlpha (0.55f));
+    g.drawLine (410.0f, 438.0f, 920.0f, 438.0f, 0.7f);
 }
-
 void SampleGrabberAudioProcessorEditor::resized()
 {
     const auto width = getWidth();
-    const auto contentWidth = juce::jmax (320, width - 80);
-
     loadButton.setButtonText ("OPEN FILE");
     fetchUrlButton.setButtonText ("IMPORT URL");
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW");
     stopButton.setButtonText ("STOP");
     exportButton.setButtonText ("EXPORT + DRAG");
 
-    // Source card: URL row first, local file row second.
-    urlInput.setBounds (40, 132, width - 224, 34);
-    fetchUrlButton.setBounds (width - 172, 132, 132, 34);
-    loadButton.setBounds (40, 176, 128, 36);
-    fileLabel.setBounds (180, 176, contentWidth - 140, 36);
+    // Controls are positioned inside the 3D rack's central glass display.
+    urlInput.setBounds (410, 281, 410, 27);
+    fetchUrlButton.setBounds (826, 281, 94, 27);
+    loadButton.setBounds (410, 311, 112, 23);
+    fileLabel.setBounds (530, 311, 390, 23);
 
-    // IN / OUT are edited directly on the waveform; keep legacy sliders hidden.
     startLabel.setVisible (false);
     endLabel.setVisible (false);
     startSlider.setVisible (false);
     endSlider.setVisible (false);
-    selectionInfo.setBounds (40, 477, contentWidth, 24);
+    selectionInfo.setBounds (410, 422, 510, 15);
 
-    auto options = juce::Rectangle<int> (40, 520, contentWidth, 34);
-    snapButton.setBounds (options.removeFromLeft (150));
-    monoButton.setBounds (options.removeFromLeft (100));
-    bitDepthBox.setBounds (options.removeFromLeft (145).reduced (2, 1));
+    snapButton.setBounds (410, 443, 105, 20);
+    monoButton.setBounds (518, 443, 62, 20);
+    bitDepthBox.setBounds (586, 442, 122, 22);
 
-    auto actions = juce::Rectangle<int> (40, 575, contentWidth, 48);
-    previewButton.setBounds (actions.removeFromLeft (150));
-    actions.removeFromLeft (12);
-    stopButton.setBounds (actions.removeFromLeft (100));
-    actions.removeFromLeft (12);
-    exportButton.setBounds (actions.removeFromLeft (190));
+    previewButton.setBounds (410, 462, 125, 22);
+    stopButton.setBounds (541, 462, 76, 22);
+    exportButton.setBounds (623, 462, 160, 22);
+
+    // Keep the 3D chassis filling the plugin at every supported window size.
+    juce::ignoreUnused (width);
 }
-
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
     const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
