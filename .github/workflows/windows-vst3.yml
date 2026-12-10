@@ -65,7 +65,7 @@ jobs:
           $validator = Get-ChildItem -LiteralPath $toolDir -Recurse -Filter "pluginval.exe" | Select-Object -First 1
           if ($null -eq $validator) { throw "pluginval.exe was not found in the downloaded release." }
           $bundle = (Resolve-Path "build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3").Path
-          & $validator.FullName --verbose --output-dir $diagDir --strictness-level 5 --skip-gui-tests --validate $bundle 2>&1 | Tee-Object -FilePath (Join-Path $diagDir "pluginval-console.log")
+          & $validator.FullName --verbose --output-dir $diagDir --strictness-level 6 --validate $bundle 2>&1 | Tee-Object -FilePath (Join-Path $diagDir "pluginval-console.log")
           $code = $LASTEXITCODE
           "exit_code=$code" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "PLUGINVAL_EXIT_CODE=$code" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
