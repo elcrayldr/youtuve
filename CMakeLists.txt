@@ -32,6 +32,11 @@ juce_add_plugin(CRAY_LDR_SAMPLE_GRABBER
     VST3_CATEGORIES "Instrument" "Tools"
 )
 
+juce_add_binary_data(CRAY_LDR_GUI_ASSETS
+    SOURCES
+        CRAY_LDR_SAMPLE_GRABBER_RENDERS/CRAY_LDR_SAMPLE_GRABBER_FRONT.png
+)
+
 juce_generate_juce_header(CRAY_LDR_SAMPLE_GRABBER)
 
 target_sources(CRAY_LDR_SAMPLE_GRABBER
@@ -54,6 +59,7 @@ target_link_libraries(CRAY_LDR_SAMPLE_GRABBER
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_gui_extra
+        CRAY_LDR_GUI_ASSETS
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
