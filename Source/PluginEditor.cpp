@@ -35,48 +35,49 @@ public:
     {
         const auto bounds = button.getLocalBounds().toFloat().reduced (3.0f);
         const auto label = button.getButtonText();
-        const auto isDrag = label.containsIgnoreCase ("DRAG");
         const auto isTransport = label.containsIgnoreCase ("PLAY") || label.containsIgnoreCase ("STOP");
-        const auto accent = isDrag ? juce::Colour (0xffb52cff) : juce::Colour (0xff08dfff);
+        const auto isViolet = label.containsIgnoreCase ("DRAG") || label.containsIgnoreCase ("OUT");
+        const auto accent = isViolet ? juce::Colour (0xffb52cff) : juce::Colour (0xff08dfff);
+
+        // Deep, layered hardware face with a machined bevel and restrained edge glow.
+        g.setColour (juce::Colour (0xff01040b).withAlpha (0.96f));
         if (isTransport)
         {
-            const auto diameter = juce::jmin (bounds.getWidth(), bounds.getHeight()) - 4.0f;
+            const auto diameter = juce::jmin (bounds.getWidth(), bounds.getHeight()) - 8.0f;
             const auto circle = juce::Rectangle<float> (bounds.getCentreX() - diameter * 0.5f,
                 bounds.getCentreY() - diameter * 0.5f, diameter, diameter);
-            g.setColour (juce::Colour (0xff020815));
-            g.fillEllipse (circle.expanded (5.0f));
-            for (int i = 3; i >= 1; --i)
-            {
-                g.setColour (accent.withAlpha ((highlighted || down ? 0.15f : 0.055f) * i));
-                g.drawEllipse (circle.expanded (static_cast<float> (i * 3)), 2.0f);
-            }
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a3551),
-                circle.getX(), circle.getY(), juce::Colour (0xff030a17),
+            g.fillEllipse (circle.expanded (7.0f));
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3d5874),
+                circle.getX(), circle.getY(), juce::Colour (0xff030814),
                 circle.getRight(), circle.getBottom(), true));
             g.fillEllipse (circle);
-            g.setColour (accent.withAlpha (button.isEnabled() ? (down ? 1.0f : 0.88f) : 0.22f));
-            g.drawEllipse (circle, highlighted ? 3.0f : 2.0f);
+            g.setColour (juce::Colour (0xff7897b8).withAlpha (0.72f));
+            g.drawEllipse (circle, 2.2f);
+            g.setColour (accent.withAlpha (highlighted || down ? 0.95f : 0.55f));
+            g.drawEllipse (circle.reduced (5.0f), 2.0f);
+            if (highlighted || down)
+            {
+                g.setColour (accent.withAlpha (down ? 0.24f : 0.13f));
+                g.fillEllipse (circle.reduced (3.0f));
+            }
             return;
         }
 
-        g.setColour (juce::Colour (0xff030a17).withAlpha (0.96f));
-        g.fillRoundedRectangle (bounds, 15.0f);
-        for (int i = 3; i >= 1; --i)
-        {
-            g.setColour (accent.withAlpha ((highlighted || down ? 0.14f : 0.06f) * i));
-            g.drawRoundedRectangle (bounds.expanded (static_cast<float> (i)),
-                                    17.0f + i, 2.0f);
-        }
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a3150),
-            bounds.getX(), bounds.getY(), juce::Colour (0xff071326),
+        g.fillRoundedRectangle (bounds.translated (2.0f, 4.0f), 13.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff354a64),
+            bounds.getX(), bounds.getY(), juce::Colour (0xff050b16),
             bounds.getRight(), bounds.getBottom(), false));
-        g.fillRoundedRectangle (bounds.reduced (2.0f), 12.0f);
-        g.setColour (accent.withAlpha (button.isEnabled() ? (down ? 1.0f : 0.82f) : 0.22f));
-        g.drawRoundedRectangle (bounds.reduced (2.0f), 12.0f, highlighted ? 2.4f : 1.5f);
-        if (down)
+        g.fillRoundedRectangle (bounds, 13.0f);
+        g.setColour (juce::Colour (0xff829ab8).withAlpha (0.72f));
+        g.drawRoundedRectangle (bounds.reduced (1.0f), 12.0f, 2.0f);
+        g.setColour (juce::Colour (0xff00040a).withAlpha (0.95f));
+        g.drawRoundedRectangle (bounds.reduced (5.0f), 9.0f, 2.0f);
+        g.setColour (accent.withAlpha (highlighted || down ? 0.96f : 0.58f));
+        g.drawRoundedRectangle (bounds.reduced (3.0f), 10.0f, highlighted ? 2.8f : 1.25f);
+        if (highlighted || down)
         {
-            g.setColour (accent.withAlpha (0.14f));
-            g.fillRoundedRectangle (bounds.reduced (3.0f), 10.0f);
+            g.setColour (accent.withAlpha (down ? 0.20f : 0.10f));
+            g.fillRoundedRectangle (bounds.reduced (4.0f), 9.0f);
         }
     }
 
@@ -85,46 +86,40 @@ public:
     {
         juce::ignoreUnused (highlighted, down);
         const auto label = button.getButtonText();
-        const auto enabledAlpha = button.isEnabled() ? 1.0f : 0.35f;
-        const auto accent = label.containsIgnoreCase ("DRAG")
-            ? juce::Colour (0xffd18aff) : juce::Colour (0xffdffaff);
-        g.setColour (accent.withAlpha (enabledAlpha));
+        const auto pale = juce::Colour (0xffe6f4ff);
+        const auto cyan = juce::Colour (0xff12dfff);
+        const auto violet = juce::Colour (0xffd18aff);
+        const auto colour = label.containsIgnoreCase ("OUT") || label.containsIgnoreCase ("DRAG")
+                         ? violet : pale;
+        g.setColour (button.isEnabled() ? colour : colour.withAlpha (0.30f));
 
+        const auto cx = static_cast<float> (button.getWidth()) * 0.5f;
+        const auto cy = static_cast<float> (button.getHeight()) * 0.5f;
         if (label.containsIgnoreCase ("PLAY"))
         {
-            const auto cx = static_cast<float> (button.getWidth()) * 0.5f;
-            const auto cy = static_cast<float> (button.getHeight()) * 0.5f;
-            if (label.containsIgnoreCase ("PLAYING"))
-            {
-                g.fillRoundedRectangle (cx - 15.0f, cy - 22.0f, 9.0f, 44.0f, 3.0f);
-                g.fillRoundedRectangle (cx + 6.0f, cy - 22.0f, 9.0f, 44.0f, 3.0f);
-            }
-            else
-            {
-                juce::Path play;
-                play.addTriangle (cx - 13.0f, cy - 25.0f, cx - 13.0f, cy + 25.0f,
-                                  cx + 28.0f, cy);
-                g.fillPath (play);
-            }
+            juce::Path play;
+            play.addTriangle (cx - 16.0f, cy - 29.0f, cx - 16.0f, cy + 29.0f, cx + 31.0f, cy);
+            g.setColour (cyan.withAlpha (0.16f));
+            g.fillPath (play, juce::AffineTransform::scale (1.22f, 1.22f, cx, cy));
+            g.setColour (cyan);
+            g.fillPath (play);
             return;
         }
         if (label.containsIgnoreCase ("STOP"))
         {
-            const auto r = juce::Rectangle<float> (button.getWidth() * 0.5f - 15.0f,
-                button.getHeight() * 0.5f - 15.0f, 30.0f, 30.0f);
-            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (pale);
+            g.fillRoundedRectangle (cx - 15.0f, cy - 15.0f, 30.0f, 30.0f, 4.0f);
             return;
         }
         if (label.containsIgnoreCase ("DRAG"))
         {
             juce::Path arrow;
-            const auto cx = 65.0f;
-            const auto cy = static_cast<float> (button.getHeight()) * 0.5f;
-            arrow.startNewSubPath (cx, cy - 26.0f);
-            arrow.lineTo (cx, cy + 8.0f);
-            arrow.startNewSubPath (cx - 17.0f, cy - 5.0f);
-            arrow.lineTo (cx, cy + 12.0f);
-            arrow.lineTo (cx + 17.0f, cy - 5.0f);
+            arrow.startNewSubPath (62.0f, cy - 27.0f);
+            arrow.lineTo (62.0f, cy + 13.0f);
+            arrow.startNewSubPath (43.0f, cy - 4.0f);
+            arrow.lineTo (62.0f, cy + 15.0f);
+            arrow.lineTo (81.0f, cy - 4.0f);
+            g.setColour (violet);
             g.strokePath (arrow, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved,
                                                        juce::PathStrokeType::rounded));
             g.setFont (juce::FontOptions (19.0f, juce::Font::bold).withName ("Arial"));
@@ -132,7 +127,60 @@ public:
                               juce::Justification::centred, 1);
             return;
         }
-
+        if (label.containsIgnoreCase ("EXPORT WAV"))
+        {
+            juce::Path folder;
+            folder.startNewSubPath (28.0f, cy - 10.0f);
+            folder.lineTo (44.0f, cy - 10.0f);
+            folder.lineTo (51.0f, cy - 3.0f);
+            folder.lineTo (70.0f, cy - 3.0f);
+            folder.lineTo (70.0f, cy + 15.0f);
+            folder.lineTo (28.0f, cy + 15.0f);
+            folder.closeSubPath();
+            g.setColour (cyan);
+            g.strokePath (folder, juce::PathStrokeType (3.2f, juce::PathStrokeType::curved,
+                                                        juce::PathStrokeType::rounded));
+            g.setFont (juce::FontOptions (18.0f, juce::Font::bold).withName ("Arial"));
+            g.drawFittedText (label, button.getLocalBounds().withTrimmedLeft (88).reduced (4, 2),
+                              juce::Justification::centred, 1);
+            return;
+        }
+        if (label.containsIgnoreCase ("OPEN"))
+        {
+            g.setColour (cyan);
+            g.setFont (juce::FontOptions (29.0f, juce::Font::bold));
+            g.drawText ("♪", button.getLocalBounds(), juce::Justification::centred);
+            return;
+        }
+        if (label.containsIgnoreCase ("SETTINGS"))
+        {
+            g.setColour (cyan);
+            g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
+            g.drawText ("⚙", button.getLocalBounds(), juce::Justification::centred);
+            return;
+        }
+        if (label.containsIgnoreCase ("INFO"))
+        {
+            g.setColour (pale);
+            g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
+            g.drawText ("i", button.getLocalBounds(), juce::Justification::centred);
+            return;
+        }
+        if (label.containsIgnoreCase ("SET IN") || label.containsIgnoreCase ("SET OUT"))
+        {
+            juce::Path flag;
+            flag.startNewSubPath (22.0f, cy - 14.0f);
+            flag.lineTo (22.0f, cy + 15.0f);
+            flag.startNewSubPath (22.0f, cy - 13.0f);
+            flag.lineTo (39.0f, cy - 7.0f);
+            flag.lineTo (22.0f, cy - 1.0f);
+            g.setColour (label.containsIgnoreCase ("OUT") ? violet : cyan);
+            g.strokePath (flag, juce::PathStrokeType (2.6f));
+            g.setFont (juce::FontOptions (15.0f, juce::Font::bold).withName ("Arial"));
+            g.drawFittedText (label, button.getLocalBounds().withTrimmedLeft (42).reduced (3, 2),
+                              juce::Justification::centred, 1);
+            return;
+        }
         g.setFont (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial"));
         g.drawFittedText (label, button.getLocalBounds().reduced (5, 2),
                           juce::Justification::centred, 1);
