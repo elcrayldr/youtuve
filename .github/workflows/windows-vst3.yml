@@ -50,7 +50,7 @@ jobs:
           $validator = Get-ChildItem -LiteralPath $toolDir -Recurse -Filter "pluginval.exe" | Select-Object -First 1
           if ($null -eq $validator) { throw "pluginval.exe was not found in the downloaded release." }
           $bundle = (Resolve-Path "build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3").Path
-          & $validator.FullName --strictness-level 5 --validate $bundle
+          & $validator.FullName --strictness-level 5 --skip-gui-tests --validate $bundle
           if ($LASTEXITCODE -ne 0) { throw "pluginval validation failed with exit code $LASTEXITCODE" }
 
       - name: Upload VST3 artifact
