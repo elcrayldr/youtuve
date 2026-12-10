@@ -34,7 +34,11 @@ void SampleGrabberAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     buffer.clear();
 
     if (! previewing.load (std::memory_order_relaxed))
+    {
+        outputPeakLeft.store (0.0f, std::memory_order_relaxed);
+        outputPeakRight.store (0.0f, std::memory_order_relaxed);
         return;
+    }
 
     // Immutable source snapshots keep file decoding and UI work off the audio thread.
     const auto source = getSourceSnapshot();
@@ -48,6 +52,8 @@ void SampleGrabberAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     const auto endPosition = previewEndPosition.load (std::memory_order_relaxed);
     const auto total = source->audio.getNumSamples();
     const auto increment = source->sampleRate / hostSampleRate;
+    float peakLeft = 0.0f;
+    float peakRight = 0.0f;
 
     for (int i = 0; i < buffer.getNumSamples(); ++i)
     {
@@ -80,11 +86,15 @@ void SampleGrabberAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             const auto c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
             const auto sample = ((c3 * frac + c2) * frac + c1) * frac + c0;
             buffer.setSample (channel, i, sample);
+            if (channel == 0) peakLeft = juce::jmax (peakLeft, std::abs (sample));
+            if (channel == 1) peakRight = juce::jmax (peakRight, std::abs (sample));
         }
 
         position += increment;
     }
 
+    outputPeakLeft.store (peakLeft, std::memory_order_relaxed);
+    outputPeakRight.store (peakRight, std::memory_order_relaxed);
     playbackPosition.store (position, std::memory_order_relaxed);
 }
 
@@ -222,6 +232,16 @@ void SampleGrabberAudioProcessor::setSelection (double start01, double end01) no
     const auto end = juce::jlimit (start + 0.00001, 1.0, end01);
     selectionStart.store (start, std::memory_order_relaxed);
     selectionEnd.store (end, std::memory_order_relaxed);
+}
+
+double SampleGrabberAudioProcessor::getPlaybackPosition01() const noexcept
+{
+    const auto source = getSourceSnapshot();
+    if (source == nullptr || source->audio.getNumSamples() <= 0)
+        return 0.0;
+    return juce::jlimit (0.0, 1.0,
+        playbackPosition.load (std::memory_order_relaxed)
+        / static_cast<double> (source->audio.getNumSamples()));
 }
 
 bool SampleGrabberAudioProcessor::hasSourceAudio() const
