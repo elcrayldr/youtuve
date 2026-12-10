@@ -310,9 +310,16 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 {
     auto& cyberpunkLookAndFeel = getCyberpunkLookAndFeel();
     setSize (1152, 648);
-    getConstrainer()->setFixedAspectRatio (16.0 / 9.0);
+
+    // AudioProcessorEditor does not guarantee a constrainer before resizing is enabled.
+    // The previous order dereferenced getConstrainer() while it could still be null,
+    // crashing FL Studio as soon as it created the editor.
     setResizable (true, true);
-    setResizeLimits (960, 540, 1920, 1080);
+    if (auto* constrainer = getConstrainer())
+    {
+        constrainer->setFixedAspectRatio (16.0 / 9.0);
+        setResizeLimits (960, 540, 1920, 1080);
+    }
 
     juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &setInButton, &setOutButton, &previewButton, &stopButton, &exportButton, &settingsButton, &infoButton, &saveWavButton };
     for (auto* button : buttons)
@@ -564,8 +571,13 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     chassis.lineTo (12.0f, 818.0f);
     chassis.lineTo (12.0f, 46.0f);
     chassis.closeSubPath();
+
+    // DIAGNOSTIC STAGE 1C: render the translated shadow and a solid chassis fill.
     g.setColour (juce::Colour (0xff000208));
     g.fillPath (chassis, juce::AffineTransform::translation (0.0f, 8.0f));
+    g.setColour (juce::Colour (0xff526984));
+    g.fillPath (chassis);
+    return;
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff526984), 0.0f, 0.0f,
         juce::Colour (0xff07101e), 1536.0f, 864.0f, false));
     g.fillPath (chassis);
@@ -573,7 +585,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.strokePath (chassis, juce::PathStrokeType (2.5f));
     g.setColour (juce::Colour (0xff00030a));
     g.strokePath (chassis, juce::PathStrokeType (9.0f, juce::PathStrokeType::curved,
-                                                  juce::PathStrokeType::mitered));
+                                                  juce::PathStrokeType::rounded));
     g.setColour (cyan.withAlpha (0.34f + pulse * 0.25f));
     g.drawLine (28.0f, 44.0f, 28.0f, 815.0f, 5.0f);
     g.drawLine (28.0f, 44.0f, 388.0f, 20.0f, 3.0f);
@@ -762,7 +774,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                 g.drawLine (playX, wave.getY() + 3.0f, playX, wave.getBottom() - 3.0f, 2.0f);
             }
         }
-        auto drawMarker = [&g, &wave] (float x, const juce::String& text, juce::Colour colour)
+        auto drawMarker = [&g, &wave, ink] (float x, const juce::String& text, juce::Colour colour)
         {
             if (x < wave.getX() || x > wave.getRight())
                 return;
@@ -1288,7 +1300,7 @@ void SampleGrabberAudioProcessorEditor::showDownloadDialog()
         "Paste a video or audio page URL. The source must be accessible and authorised for download.",
         juce::AlertWindow::NoIcon);
     window->addTextEditor ("url", {}, "SOURCE URL");
-    window->getTextEditor ("url")->setTextToShowWhenEmpty ("https://...");
+    window->getTextEditor ("url")->setTextToShowWhenEmpty ("https://...", juce::Colour (0xff71839a));
     window->addComboBox ("format", juce::StringArray { "WAV", "MP3" }, "OUTPUT FORMAT");
     window->getComboBoxComponent ("format")->setSelectedId (downloadFormatBox.getSelectedId());
     window->addButton ("DOWNLOAD", 1, juce::KeyPress (juce::KeyPress::returnKey));
