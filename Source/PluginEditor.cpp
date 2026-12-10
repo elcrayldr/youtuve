@@ -836,35 +836,43 @@ void SampleGrabberAudioProcessorEditor::resized()
                      juce::roundToInt (w * sx), juce::roundToInt (h * sy));
     };
 
-    loadButton.setButtonText ("OPEN FILE");
-    fetchUrlButton.setButtonText ("DOWNLOAD");
-    setInButton.setButtonText ("SET IN");
-    setOutButton.setButtonText ("SET OUT");
-    previewButton.setButtonText ("PLAY");
-    stopButton.setButtonText ("STOP");
-    exportButton.setButtonText ("DRAG TO DAW");
+    // Controls are aligned to the approved 1536 x 864 hardware artwork.
+    place (loadButton, 82, 695, 76, 64);
+    place (fileLabel, 174, 714, 230, 34);
 
-    place (loadButton, 82, 704, 126, 88);
-    place (fileLabel, 174, 722, 228, 24);
-    place (urlInput, 430, 214, 520, 34);
-    place (downloadFormatBox, 958, 214, 92, 34);
-    place (fetchUrlButton, 1058, 210, 170, 42);
-    place (setInButton, 270, 535, 160, 88);
-    place (setOutButton, 460, 535, 160, 88);
-    place (previewButton, 655, 535, 182, 122);
-    place (stopButton, 850, 535, 168, 122);
-    place (exportButton, 1040, 535, 405, 122);
+    // URL entry is intentionally collected in a focused download dialog so the
+    // main panel stays visually faithful to the approved reference.
+    place (urlInput, 0, 0, 1, 1);
+    place (downloadFormatBox, 0, 0, 1, 1);
+    urlInput.setVisible (false);
+    downloadFormatBox.setVisible (false);
+    place (fetchUrlButton, 425, 126, 145, 38);
 
-    place (snapButton, 88, 790, 105, 24);
-    place (monoButton, 198, 790, 82, 24);
-    place (bitDepthBox, 286, 786, 118, 30);
+    place (zoomBox, 66, 541, 207, 77);
+    place (setInButton, 290, 540, 166, 82);
+    place (setOutButton, 468, 540, 168, 82);
+    place (previewButton, 654, 508, 186, 152);
+    place (stopButton, 846, 510, 150, 150);
+    place (exportButton, 1037, 520, 410, 140);
+    place (saveWavButton, 1094, 688, 348, 112);
+    place (settingsButton, 1374, 85, 52, 62);
+    place (infoButton, 1433, 85, 50, 62);
+
+    place (snapButton, 78, 778, 105, 28);
+    place (monoButton, 185, 778, 78, 28);
+    place (bitDepthBox, 270, 776, 136, 31);
     place (selectionInfo, 440, 780, 600, 24);
+
     selectionInfo.setVisible (false);
     startLabel.setVisible (false);
     endLabel.setVisible (false);
     startSlider.setVisible (false);
     endSlider.setVisible (false);
+    snapButton.setVisible (settingsVisible);
+    monoButton.setVisible (settingsVisible);
+    bitDepthBox.setVisible (settingsVisible);
 }
+
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
     const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
