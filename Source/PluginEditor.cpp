@@ -15,10 +15,10 @@ juce::Image createCrayLdrLogo()
     return juce::ImageFileFormat::loadFrom (decoded.getData(), decoded.getDataSize());
 }
 
-class ChalkLookAndFeel final : public juce::LookAndFeel_V4
+class CyberpunkLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    ChalkLookAndFeel()
+    CyberpunkLookAndFeel()
     {
         setColour (juce::TextButton::buttonColourId, juce::Colour (0xff10243d));
         setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff123b58));
@@ -35,7 +35,7 @@ public:
     {
         const auto bounds = button.getLocalBounds().toFloat().reduced (3.0f);
         const auto label = button.getButtonText();
-        const auto isTransport = label.containsIgnoreCase ("PLAY") || label.containsIgnoreCase ("STOP");
+        const auto isTransport = label.containsIgnoreCase ("PLAY") || label.containsIgnoreCase ("STOP") || label.containsIgnoreCase ("CANCEL");
         const auto isViolet = label.containsIgnoreCase ("DRAG") || label.containsIgnoreCase ("OUT");
         const auto accent = isViolet ? juce::Colour (0xffb52cff) : juce::Colour (0xff08dfff);
 
@@ -95,6 +95,13 @@ public:
 
         const auto cx = static_cast<float> (button.getWidth()) * 0.5f;
         const auto cy = static_cast<float> (button.getHeight()) * 0.5f;
+        if (label.containsIgnoreCase ("PLAYING") || label.containsIgnoreCase ("PAUSE"))
+        {
+            g.setColour (cyan);
+            g.fillRoundedRectangle (cx - 16.0f, cy - 25.0f, 10.0f, 50.0f, 3.0f);
+            g.fillRoundedRectangle (cx + 6.0f, cy - 25.0f, 10.0f, 50.0f, 3.0f);
+            return;
+        }
         if (label.containsIgnoreCase ("PLAY"))
         {
             juce::Path play;
@@ -105,7 +112,7 @@ public:
             g.fillPath (play);
             return;
         }
-        if (label.containsIgnoreCase ("STOP"))
+        if (label.containsIgnoreCase ("STOP") || label.containsIgnoreCase ("CANCEL"))
         {
             g.setColour (pale);
             g.fillRoundedRectangle (cx - 15.0f, cy - 15.0f, 30.0f, 30.0f, 4.0f);
@@ -147,16 +154,30 @@ public:
         }
         if (label.containsIgnoreCase ("OPEN"))
         {
+            juce::Path note;
+            note.startNewSubPath (cx + 7.0f, cy - 19.0f);
+            note.lineTo (cx + 7.0f, cy + 10.0f);
+            note.startNewSubPath (cx + 7.0f, cy - 19.0f);
+            note.lineTo (cx + 23.0f, cy - 23.0f);
+            note.lineTo (cx + 23.0f, cy + 5.0f);
             g.setColour (cyan);
-            g.setFont (juce::FontOptions (29.0f, juce::Font::bold));
-            g.drawText ("♪", button.getLocalBounds(), juce::Justification::centred);
+            g.strokePath (note, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
+                                                      juce::PathStrokeType::rounded));
+            g.fillEllipse (cx - 7.0f, cy + 4.0f, 15.0f, 11.0f);
+            g.fillEllipse (cx + 9.0f, cy - 1.0f, 15.0f, 11.0f);
             return;
         }
         if (label.containsIgnoreCase ("SETTINGS"))
         {
             g.setColour (cyan);
-            g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
-            g.drawText ("⚙", button.getLocalBounds(), juce::Justification::centred);
+            g.drawEllipse (cx - 10.0f, cy - 10.0f, 20.0f, 20.0f, 3.0f);
+            g.fillEllipse (cx - 3.0f, cy - 3.0f, 6.0f, 6.0f);
+            for (int i = 0; i < 8; ++i)
+            {
+                const auto angle = juce::MathConstants<float>::twoPi * i / 8.0f;
+                g.drawLine (cx + std::cos (angle) * 11.0f, cy + std::sin (angle) * 11.0f,
+                            cx + std::cos (angle) * 17.0f, cy + std::sin (angle) * 17.0f, 3.0f);
+            }
             return;
         }
         if (label.containsIgnoreCase ("INFO"))
@@ -230,7 +251,7 @@ public:
     }
 };
 
-ChalkLookAndFeel chalkLookAndFeel;
+CyberpunkLookAndFeel cyberpunkLookAndFeel;
 const juce::Image& getCrayLdrLogo()
 {
     // Decode on first editor paint, not during DLL static initialization.
@@ -295,7 +316,6 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     downloadFormatBox.addItem ("WAV", 1);
     downloadFormatBox.addItem ("MP3", 2);
     downloadFormatBox.setSelectedId (1, juce::dontSendNotification);
-    downloadFormatBox.setTooltip ("Choose the downloaded audio format.");
     downloadFormatBox.setTooltip ("Download and convert audio to WAV or MP3 using yt-dlp and FFmpeg.");
     urlInput.setTextToShowWhenEmpty ("PEGA UN ENLACE DE AUDIO O PÁGINA", juce::Colour::fromRGB (190, 196, 177));
     urlInput.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff071528));
@@ -307,6 +327,8 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     fileLabel.setColour (juce::Label::textColourId, juce::Colour::fromRGB (245, 241, 220));
     fileLabel.setFont (juce::FontOptions (13.0f).withName ("Arial"));
     fileLabel.setJustificationType (juce::Justification::centredLeft);
+    fileLabel.setTooltip ("Current audio source. Click OPEN to load or relink a local file.");
+    loadButton.setTooltip ("Open a local audio file.");
 
     for (auto* slider : { &startSlider, &endSlider })
     {
@@ -381,7 +403,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     }
 
     for (auto* button : buttons)
-        button->setLookAndFeel (&chalkLookAndFeel);
+        button->setLookAndFeel (&cyberpunkLookAndFeel);
     for (auto* combo : { &downloadFormatBox, &bitDepthBox, &zoomBox })
         combo->setLookAndFeel (&chalkLookAndFeel);
     for (auto* toggle : { &snapButton, &monoButton })
@@ -446,7 +468,10 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
     previewButton.onClick = [this]
     {
-        audioProcessor.startPreview (startSlider.getValue(), endSlider.getValue());
+        if (audioProcessor.isPreviewing())
+            audioProcessor.stopPreview();
+        else
+            audioProcessor.startPreview (startSlider.getValue(), endSlider.getValue());
     };
     stopButton.onClick = [this]
     {
@@ -907,8 +932,11 @@ void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event
     if (! audioProcessor.hasSourceAudio() || ! wave.contains (event.getPosition()))
         return;
 
-    const auto startX = wave.getX() + juce::roundToInt (startSlider.getValue() * wave.getWidth());
-    const auto endX = wave.getX() + juce::roundToInt (endSlider.getValue() * wave.getWidth());
+    const auto visibleRange = 1.0 / waveformZoom;
+    const auto startX = wave.getX() + juce::roundToInt (
+        (startSlider.getValue() - waveformViewStart) / visibleRange * wave.getWidth());
+    const auto endX = wave.getX() + juce::roundToInt (
+        (endSlider.getValue() - waveformViewStart) / visibleRange * wave.getWidth());
     const auto distanceStart = std::abs (event.x - startX);
     const auto distanceEnd = std::abs (event.x - endX);
 
@@ -996,7 +1024,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
         }
     }
     animationPhase = std::fmod (animationPhase + 0.105f, juce::MathConstants<float>::twoPi);
-    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PLAY");
+    previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING" : "PLAY");
     previewButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     stopButton.setButtonText (downloadInProgress ? "CANCEL DOWNLOAD" : "STOP");
     stopButton.setEnabled (downloadInProgress || audioProcessor.isPreviewing());
@@ -1035,6 +1063,9 @@ void SampleGrabberAudioProcessorEditor::chooseAudioFile()
             safeThis->startSlider.setValue (0.0, juce::dontSendNotification);
             safeThis->endSlider.setValue (1.0, juce::dontSendNotification);
             safeThis->audioProcessor.setSelection (0.0, 1.0);
+            safeThis->waveformZoom = 1.0;
+            safeThis->waveformViewStart = 0.0;
+            safeThis->zoomBox.setSelectedId (1, juce::dontSendNotification);
             safeThis->updateSelectionReadout();
             safeThis->repaint();
         });
@@ -1123,6 +1154,9 @@ void SampleGrabberAudioProcessorEditor::finishMediaDownload()
         startSlider.setValue (0.0, juce::dontSendNotification);
         endSlider.setValue (1.0, juce::dontSendNotification);
         audioProcessor.setSelection (0.0, 1.0);
+        waveformZoom = 1.0;
+        waveformViewStart = 0.0;
+        zoomBox.setSelectedId (1, juce::dontSendNotification);
         updateSelectionReadout();
         downloadFailed = false;
         downloadProgress = 1.0f;
