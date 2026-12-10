@@ -887,8 +887,10 @@ void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 void SampleGrabberAudioProcessorEditor::setSelectionFromWaveform (int x)
 {
     const auto wave = getWaveformBounds();
-    auto position = juce::jlimit (0.0, 1.0,
-        static_cast<double> (x - wave.getX()) / static_cast<double> (wave.getWidth()));
+    const auto visibleRange = 1.0 / waveformZoom;
+    auto position = juce::jlimit (waveformViewStart, waveformViewStart + visibleRange,
+        waveformViewStart + static_cast<double> (x - wave.getX())
+            / static_cast<double> (wave.getWidth()) * visibleRange);
 
     if (snapButton.getToggleState())
         position = audioProcessor.snapToNearestZeroCrossing (position);
@@ -936,7 +938,11 @@ SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
                              static_cast<juce::Component*> (&previewButton),
                              static_cast<juce::Component*> (&stopButton),
                              static_cast<juce::Component*> (&exportButton),
+                             static_cast<juce::Component*> (&settingsButton),
+                             static_cast<juce::Component*> (&infoButton),
+                             static_cast<juce::Component*> (&saveWavButton),
                              static_cast<juce::Component*> (&downloadFormatBox),
+                             static_cast<juce::Component*> (&zoomBox),
                              static_cast<juce::Component*> (&bitDepthBox),
                              static_cast<juce::Component*> (&snapButton),
                              static_cast<juce::Component*> (&monoButton),
@@ -996,6 +1002,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
     stopButton.setEnabled (downloadInProgress || audioProcessor.isPreviewing());
     fetchUrlButton.setEnabled (! downloadInProgress);
     exportButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
+    saveWavButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     setInButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     setOutButton.setEnabled (audioProcessor.hasSourceAudio() && ! downloadInProgress);
     exportButton.setColour (juce::TextButton::buttonColourId, audioProcessor.hasSourceAudio()
@@ -1135,6 +1142,75 @@ void SampleGrabberAudioProcessorEditor::finishMediaDownload()
     fileLabel.setText ("DOWNLOAD FAILED", juce::dontSendNotification);
     juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon, "Sample Grabber",
         reason + "\n\nProtected streams, DRM, login walls and provider restrictions are not bypassed.");
+}
+
+void SampleGrabberAudioProcessorEditor::showDownloadDialog()
+{
+    auto* window = new juce::AlertWindow ("DOWNLOAD SOURCE",
+        "Paste a video or audio page URL. The source must be accessible and authorised for download.",
+        juce::AlertWindow::NoIcon);
+    window->addTextEditor ("url", {}, "SOURCE URL");
+    window->getTextEditor ("url")->setTextToShowWhenEmpty ("https://...");
+    window->addComboBox ("format", juce::StringArray { "WAV", "MP3" }, "OUTPUT FORMAT");
+    window->getComboBoxComponent ("format")->setSelectedId (downloadFormatBox.getSelectedId());
+    window->addButton ("DOWNLOAD", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
+    window->enterModalState (true,
+        juce::ModalCallbackFunction::create ([safeThis, window] (int result)
+        {
+            if (safeThis != nullptr && result == 1)
+            {
+                const auto address = window->getTextEditorContents ("url").trim();
+                const auto selectedFormat = window->getComboBoxComponent ("format")->getSelectedId();
+                safeThis->urlInput.setText (address, juce::dontSendNotification);
+                safeThis->downloadFormatBox.setSelectedId (selectedFormat, juce::dontSendNotification);
+                safeThis->fetchDirectAudioUrl();
+            }
+            delete window;
+        }), false);
+}
+
+void SampleGrabberAudioProcessorEditor::exportSelectionAsWav()
+{
+    if (! audioProcessor.hasSourceAudio() || downloadInProgress)
+        return;
+
+    auto suggestedName = juce::File (audioProcessor.getLoadedFilePath()).getFileNameWithoutExtension();
+    if (suggestedName.isEmpty())
+        suggestedName = "CRAY_LDR_SAMPLE";
+    const auto initialFile = juce::File::getSpecialLocation (juce::File::userMusicDirectory)
+        .getChildFile (suggestedName + "_selection.wav");
+
+    exportChooser = std::make_unique<juce::FileChooser> (
+        "Export selected region as WAV", initialFile, "*.wav");
+    juce::Component::SafePointer<SampleGrabberAudioProcessorEditor> safeThis (this);
+    exportChooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                | juce::FileBrowserComponent::canSelectFiles,
+        [safeThis] (const juce::FileChooser& chooser)
+        {
+            if (safeThis == nullptr)
+                return;
+            auto destination = chooser.getResult();
+            if (destination == juce::File())
+                return;
+            if (! destination.hasFileExtension ("wav"))
+                destination = destination.withFileExtension (".wav");
+
+            if (! safeThis->audioProcessor.exportSelection (destination,
+                    safeThis->startSlider.getValue(), safeThis->endSlider.getValue(),
+                    safeThis->bitDepthBox.getSelectedId(), safeThis->monoButton.getToggleState()))
+            {
+                juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                    "CRAY LDR Sample Grabber", "The selected region could not be exported.");
+                return;
+            }
+
+            safeThis->lastExportedFile = destination;
+            safeThis->fileLabel.setText (destination.getFileName(), juce::dontSendNotification);
+            safeThis->repaint();
+        });
 }
 
 void SampleGrabberAudioProcessorEditor::fetchDirectAudioUrl()
