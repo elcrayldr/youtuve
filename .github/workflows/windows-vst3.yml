@@ -44,6 +44,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-VST3
-          path: build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3/
+          path: |
+            build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/*
+            !build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/*.lib
+            !build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/*.exp
           if-no-files-found: error
           retention-days: 14
