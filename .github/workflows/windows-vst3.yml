@@ -24,10 +24,79 @@ jobs:
       - name: Build VST3
         run: cmake --build build --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel
 
+      - name: Normalize and validate VST3 metadata
+        shell: pwsh
+        run: |
+          $bundle = "build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3"
+          $moduleInfo = Join-Path $bundle "Contents/Resources/moduleinfo.json"
+          if (!(Test-Path $moduleInfo)) { throw "VST3 moduleinfo.json not found: $moduleInfo" }
+          $raw = Get-Content -LiteralPath $moduleInfo -Raw
+          $normalized = [regex]::Replace($raw, ',(?=\s*[}\]])', '')
+          $metadata = $normalized | ConvertFrom-Json -ErrorAction Stop
+          if ($metadata.Name -ne "CRAY LDR Sample Grabber") { throw "Unexpected VST3 name in moduleinfo.json" }
+          if (-not ($metadata.Classes | Where-Object { $_.Category -eq "Audio Module Class" -and $_.Name -eq "CRAY LDR Sample Grabber" })) { throw "VST3 audio module class missing" }
+          Set-Content -LiteralPath $moduleInfo -Value $normalized -Encoding utf8NoBOM
+          $binary = Join-Path $bundle "Contents/x86_64-win/CRAY LDR Sample Grabber.vst3"
+          if (!(Test-Path $binary)) { throw "Windows x64 VST3 binary not found: $binary" }
+          if ((Get-Item -LiteralPath $binary).Length -lt 100000) { throw "VST3 binary is unexpectedly small" }
+
+      - name: Capture Windows crash diagnostics
+        shell: pwsh
+        run: |
+          $dumpDir = Join-Path $env:RUNNER_TEMP "crayldr-crash-dumps"
+          New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\pluginval.exe"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -Value $dumpDir -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -Value 2 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpCount -Value 10 -PropertyType DWord -Force | Out-Null
+
+      - name: Validate VST3 with pluginval
+        id: pluginval
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "pluginval_Windows.zip"
+          $toolDir = Join-Path $env:RUNNER_TEMP "pluginval"
+          $diagDir = Join-Path $env:RUNNER_TEMP "pluginval-logs"
+          New-Item -ItemType Directory -Force -Path $diagDir | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $toolDir -Force
+          $validator = Get-ChildItem -LiteralPath $toolDir -Recurse -Filter "pluginval.exe" | Select-Object -First 1
+          if ($null -eq $validator) { throw "pluginval.exe was not found in the downloaded release." }
+          $bundle = (Resolve-Path "build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/CRAY LDR Sample Grabber.vst3").Path
+          & $validator.FullName --verbose --output-dir $diagDir --strictness-level 6 --validate $bundle 2>&1 | Tee-Object -FilePath (Join-Path $diagDir "pluginval-console.log")
+          $code = $LASTEXITCODE
+          "exit_code=$code" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "PLUGINVAL_EXIT_CODE=$code" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "pluginval exit code: $code"
+
+      - name: Upload crash diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRAY-LDR-pluginval-crash-diagnostics
+          path: |
+            ${{ runner.temp }}/pluginval-logs/**
+            ${{ runner.temp }}/crayldr-crash-dumps/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Fail if pluginval failed
+        if: always()
+        shell: pwsh
+        run: |
+          if ("${{ steps.pluginval.outputs.exit_code }}" -ne "0") {
+            throw "pluginval failed; inspect the uploaded crash-diagnostics artifact."
+          }
+
       - name: Upload VST3 artifact
         uses: actions/upload-artifact@v4
         with:
           name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-VST3
-          path: build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/
+          path: |
+            build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/*
+            !build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/*.lib
+            !build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/*.exp
           if-no-files-found: error
           retention-days: 14
