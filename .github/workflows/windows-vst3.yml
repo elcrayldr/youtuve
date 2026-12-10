@@ -2,7 +2,7 @@ name: Windows VST3 Build
 
 on:
   push:
-    branches: [ main, feat/yt-dlp-download-engine, feat/sample-grabber-figma-chalkboard-ui ]
+    branches: [ main, feat/yt-dlp-download-engine, feat/sample-grabber-figma-chalkboard-ui, feat/sample-grabber-approved-cyberpunk-ui ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
