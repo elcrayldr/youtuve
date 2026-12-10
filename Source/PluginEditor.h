@@ -58,6 +58,8 @@ private:
     void timerCallback() override;
     void chooseAudioFile();
     void fetchDirectAudioUrl();
+    void showDownloadDialog();
+    void exportSelectionAsWav();
     bool startMediaDownload (const juce::String& address);
     void finishMediaDownload();
     bool exportSelectionToFile();
@@ -73,6 +75,10 @@ private:
     juce::ComboBox downloadFormatBox;
     juce::TextButton setInButton { "SET IN" };
     juce::TextButton setOutButton { "SET OUT" };
+    juce::TextButton settingsButton { "SETTINGS" };
+    juce::TextButton infoButton { "INFO" };
+    juce::TextButton saveWavButton { "EXPORT WAV" };
+    juce::ComboBox zoomBox;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
     SampleGrabberExportButton exportButton { "DRAG TO DAW" };
@@ -86,6 +92,7 @@ private:
     juce::Label endLabel;
     juce::Label selectionInfo;
     juce::File lastExportedFile;
+    std::unique_ptr<juce::FileChooser> exportChooser;
     juce::ChildProcess downloadProcess;
     juce::File downloadOutputFile;
     juce::String downloadOutput;
@@ -96,6 +103,9 @@ private:
     bool draggingStart = false;
     bool draggingEnd = false;
     float animationPhase = 0.0f;
+    double waveformZoom = 1.0;
+    double waveformViewStart = 0.0;
+    bool settingsVisible = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SampleGrabberAudioProcessorEditor)
 };
