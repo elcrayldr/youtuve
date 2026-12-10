@@ -40,6 +40,12 @@ public:
     double getSelectionEnd() const noexcept { return selectionEnd.load (std::memory_order_relaxed); }
 
     bool isPreviewing() const noexcept { return previewing.load (std::memory_order_relaxed); }
+    double getPlaybackPosition01() const noexcept;
+    float getOutputPeak (int channel) const noexcept
+    {
+        return channel == 0 ? outputPeakLeft.load (std::memory_order_relaxed)
+                            : outputPeakRight.load (std::memory_order_relaxed);
+    }
     bool hasSourceAudio() const;
     juce::Array<float> getWaveformPeaks (int numberOfPoints) const;
     juce::String getLoadedFileName() const;
@@ -63,6 +69,8 @@ private:
     std::atomic<double> playbackPosition { 0.0 };
     std::atomic<double> previewEndPosition { 0.0 };
     std::atomic<bool> previewing { false };
+    std::atomic<float> outputPeakLeft { 0.0f };
+    std::atomic<float> outputPeakRight { 0.0f };
     std::atomic<double> selectionStart { 0.0 };
     std::atomic<double> selectionEnd { 1.0 };
     double hostSampleRate = 44100.0;
