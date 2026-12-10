@@ -337,6 +337,15 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     fileLabel.setJustificationType (juce::Justification::centredLeft);
     fileLabel.setTooltip ("Current audio source. Click OPEN to load or relink a local file.");
     loadButton.setTooltip ("Open a local audio file.");
+    fetchUrlButton.setTooltip ("Download audio from a supported HTTP or HTTPS source.");
+    setInButton.setTooltip ("Set the IN point to the current preview playhead.");
+    setOutButton.setTooltip ("Set the OUT point to the current preview playhead.");
+    previewButton.setTooltip ("Play or pause the selected region.");
+    stopButton.setTooltip ("Stop preview or cancel the current download.");
+    exportButton.setTooltip ("Drag the selected region directly into FL Studio or Cubase.");
+    saveWavButton.setTooltip ("Export the selected region to a WAV file.");
+    settingsButton.setTooltip ("Show advanced export options.");
+    infoButton.setTooltip ("About CRAY LDR Sample Grabber.");
 
     for (auto* slider : { &startSlider, &endSlider })
     {
@@ -369,6 +378,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     zoomBox.addItem ("8x", 8);
     zoomBox.setSelectedId (1, juce::dontSendNotification);
     zoomBox.setTooltip ("Zoom the waveform timeline. Drag the selection handles to set the region.");
+    zoomBox.setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff071528));
+    zoomBox.setColour (juce::ComboBox::textColourId, juce::Colour (0xffdcecff));
+    zoomBox.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff08dfff).withAlpha (0.8f));
 
     addAndMakeVisible (snapButton);
     addAndMakeVisible (monoButton);
