@@ -65,6 +65,7 @@ private:
     bool exportSelectionToFile();
     void exportAndDrag();
     void updateSelectionReadout();
+    void refreshWaveformCache();
     void setSelectionFromWaveform (int x);
     juce::Rectangle<int> getWaveformBounds() const;
 
@@ -106,6 +107,8 @@ private:
     double waveformZoom = 1.0;
     double waveformViewStart = 0.0;
     bool settingsVisible = false;
+    juce::Array<float> cachedWaveformPeaks;
+    int cachedWaveformZoom = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SampleGrabberAudioProcessorEditor)
 };
