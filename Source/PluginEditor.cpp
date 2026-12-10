@@ -71,6 +71,11 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         button->setColour (juce::TextButton::textColourOnId, chalk);
         button->setLookAndFeel (nullptr);
     }
+    loadButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (31, 43, 58));
+    fetchUrlButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (24, 91, 101));
+    previewButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (25, 104, 111));
+    stopButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (48, 55, 70));
+    exportButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (83, 67, 151));
     for (auto* toggle : { &snapButton, &monoButton })
         toggle->setColour (juce::ToggleButton::textColourId, chalk);
     bitDepthBox.setColour (juce::ComboBox::backgroundColourId, board);
@@ -78,9 +83,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     bitDepthBox.setColour (juce::ComboBox::outlineColourId, chalk.withAlpha (0.8f));
     for (auto* slider : { &startSlider, &endSlider })
     {
-        slider->setColour (juce::Slider::thumbColourId, chalk);
-        slider->setColour (juce::Slider::trackColourId, chalk.withAlpha (0.75f));
-        slider->setColour (juce::Slider::backgroundColourId, juce::Colour::fromRGB (15, 35, 25));
+        slider->setColour (juce::Slider::thumbColourId, juce::Colour::fromRGB (62, 226, 218));
+        slider->setColour (juce::Slider::trackColourId, juce::Colour::fromRGB (62, 226, 218).withAlpha (0.75f));
+        slider->setColour (juce::Slider::backgroundColourId, juce::Colour::fromRGB (10, 16, 25));
         slider->setColour (juce::Slider::textBoxTextColourId, chalk);
         slider->setColour (juce::Slider::textBoxBackgroundColourId, board);
         slider->setColour (juce::Slider::textBoxOutlineColourId, chalk.withAlpha (0.7f));
