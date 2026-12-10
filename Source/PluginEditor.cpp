@@ -560,9 +560,6 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         juce::Colour (0xff02050c), 1536.0f, 864.0f, false));
     g.fillRect (0, 0, 1536, 864);
 
-    // DIAGNOSTIC STAGE 0: background and transform only; no custom geometry.
-    return;
-
     // Dark titanium chassis with chamfered corners and a machined double edge.
     juce::Path chassis;
     chassis.startNewSubPath (42.0f, 12.0f);
@@ -574,6 +571,9 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     chassis.lineTo (12.0f, 818.0f);
     chassis.lineTo (12.0f, 46.0f);
     chassis.closeSubPath();
+
+    // DIAGNOSTIC STAGE 1A: construct the chassis path, but do not render it.
+    return;
     g.setColour (juce::Colour (0xff000208));
     g.fillPath (chassis, juce::AffineTransform::translation (0.0f, 8.0f));
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff526984), 0.0f, 0.0f,
