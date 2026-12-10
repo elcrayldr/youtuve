@@ -118,7 +118,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    return { 36, 195, getWidth() - 72, 220 };
+    return { 36, 285, getWidth() - 72, 180 };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
@@ -246,11 +246,11 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     // Section labels and footer guidance.
     g.setColour (white);
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("02  /  WAVEFORM & REGION", 36, 235, 260, 18, juce::Justification::left);
+    g.drawText ("02  /  WAVEFORM & REGION", 36, 238, 260, 18, juce::Justification::left);
     g.setColour (muted);
     g.setFont (juce::FontOptions (9.5f).withName ("Segoe UI"));
     g.drawText ("Drag the IN / OUT handles to define the exact region. SNAP ZERO aligns to a zero crossing.",
-                36, 255, getWidth() - 72, 17, juce::Justification::left);
+                36, 258, getWidth() - 72, 17, juce::Justification::left);
     g.setColour (cyan.withAlpha (0.75f));
     g.drawLine (36.0f, h - 34.0f, w - 36.0f, h - 34.0f, 1.0f);
     g.setColour (muted);
@@ -262,7 +262,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 void SampleGrabberAudioProcessorEditor::resized()
 {
     const auto width = getWidth();
-    const auto contentWidth = width - 80;
+    const auto contentWidth = juce::jmax (320, width - 80);
 
     loadButton.setButtonText ("OPEN FILE");
     fetchUrlButton.setButtonText ("IMPORT URL");
@@ -270,23 +270,25 @@ void SampleGrabberAudioProcessorEditor::resized()
     stopButton.setButtonText ("STOP");
     exportButton.setButtonText ("EXPORT + DRAG");
 
-    loadButton.setBounds (40, 176, 128, 36);
-    fileLabel.setBounds (180, 176, contentWidth - 140, 36);
+    // Source card: URL row first, local file row second.
     urlInput.setBounds (40, 132, width - 224, 34);
     fetchUrlButton.setBounds (width - 172, 132, 132, 34);
+    loadButton.setBounds (40, 176, 128, 36);
+    fileLabel.setBounds (180, 176, contentWidth - 140, 36);
 
+    // IN / OUT are edited directly on the waveform; keep legacy sliders hidden.
     startLabel.setVisible (false);
     endLabel.setVisible (false);
     startSlider.setVisible (false);
     endSlider.setVisible (false);
-    selectionInfo.setBounds (40, 457, contentWidth, 25);
+    selectionInfo.setBounds (40, 477, contentWidth, 24);
 
-    auto options = juce::Rectangle<int> (40, 505, contentWidth, 34);
+    auto options = juce::Rectangle<int> (40, 520, contentWidth, 34);
     snapButton.setBounds (options.removeFromLeft (150));
     monoButton.setBounds (options.removeFromLeft (100));
     bitDepthBox.setBounds (options.removeFromLeft (145).reduced (2, 1));
 
-    auto actions = juce::Rectangle<int> (40, 565, contentWidth, 48);
+    auto actions = juce::Rectangle<int> (40, 575, contentWidth, 48);
     previewButton.setBounds (actions.removeFromLeft (150));
     actions.removeFromLeft (12);
     stopButton.setBounds (actions.removeFromLeft (100));
@@ -294,34 +296,6 @@ void SampleGrabberAudioProcessorEditor::resized()
     exportButton.setBounds (actions.removeFromLeft (190));
 }
 
-tton.setButtonText ("STOP");
-    exportButton.setButtonText ("DRAG TO DAW");
-
-    loadButton.setBounds (36, 105, 118, 30);
-    fileLabel.setBounds (166, 105, contentWidth - 130, 30);
-
-    urlInput.setBounds (36, 145, width - 214, 38);
-    fetchUrlButton.setBounds (width - 166, 145, 130, 38);
-
-    // IN / OUT are dragged directly on the waveform; legacy sliders are hidden.
-    startLabel.setVisible (false);
-    endLabel.setVisible (false);
-    startSlider.setVisible (false);
-    endSlider.setVisible (false);
-    selectionInfo.setBounds (36, 425, contentWidth, 28);
-
-    auto options = juce::Rectangle<int> (36, 466, contentWidth, 32);
-    snapButton.setBounds (options.removeFromLeft (145));
-    monoButton.setBounds (options.removeFromLeft (92));
-    bitDepthBox.setBounds (options.removeFromLeft (132).reduced (2, 1));
-
-    auto actions = juce::Rectangle<int> (36, 520, contentWidth, 48);
-    previewButton.setBounds (actions.removeFromLeft (112));
-    actions.removeFromLeft (10);
-    stopButton.setBounds (actions.removeFromLeft (82));
-    actions.removeFromLeft (12);
-    exportButton.setBounds (actions);
-}
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
     const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
