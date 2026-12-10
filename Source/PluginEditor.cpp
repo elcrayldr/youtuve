@@ -220,7 +220,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("SOURCE INPUT  /  LOCAL FILE OR DIRECT AUDIO URL",
                 410, 329, 500, 12, juce::Justification::left);
 
-    const auto wave = getWaveformBounds().toFloat();
+    const juce::Rectangle<float> wave (410.0f, 343.0f, 505.0f, 68.0f);
     g.setColour (juce::Colour::fromRGB (5, 10, 16).withAlpha (0.96f));
     g.fillRoundedRectangle (wave, 5.0f);
     g.setColour (cyan.withAlpha (0.24f));
