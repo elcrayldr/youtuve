@@ -159,6 +159,14 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     // Keep every overlay aligned with the rendered chassis while resizing.
     g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
 
+    // Printed function legends for the four physical rack controls.
+    g.setColour (cyan.withAlpha (0.88f));
+    g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("IN", 230, 263, 88, 14, juce::Justification::centred);
+    g.drawText ("OUT", 230, 390, 88, 14, juce::Justification::centred);
+    g.drawText ("BIT DEPTH", 990, 263, 108, 14, juce::Justification::centred);
+    g.drawText ("MONO", 1000, 390, 88, 14, juce::Justification::centred);
+
     // Animated edge-light arcs and live pointer overlays on the four rendered metal encoders.
     const std::array<juce::Point<float>, 4> knobCentres {{
         { 274.0f, 318.0f }, { 274.0f, 446.0f }, { 1044.0f, 318.0f }, { 1044.0f, 446.0f }
