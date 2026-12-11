@@ -74,6 +74,8 @@ private:
     juce::Rectangle<int> getWaveformBounds() const;
 
     SampleGrabberAudioProcessor& audioProcessor;
+    // Each editor owns its LookAndFeel; avoid a process-wide JUCE GUI singleton shared across plugin instances.
+    std::unique_ptr<juce::LookAndFeel> editorLookAndFeel;
     juce::TooltipWindow tooltipWindow { this, 450 };
     juce::TextButton loadButton { "OPEN AUDIO" };
     juce::TextButton fetchUrlButton { "DESCARGAR" };
