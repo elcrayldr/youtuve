@@ -30,6 +30,64 @@ public:
         setColour (juce::ToggleButton::textColourId, juce::Colour::fromRGB (246, 242, 222));
     }
 
+    void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
+                           float sliderPosProportional, float rotaryStartAngle,
+                           float rotaryEndAngle, juce::Slider& slider) override
+    {
+        juce::ignoreUnused (slider);
+        const auto bounds = juce::Rectangle<float> (static_cast<float> (x),
+            static_cast<float> (y), static_cast<float> (width), static_cast<float> (height)).reduced (5.0f);
+        const auto diameter = juce::jmin (bounds.getWidth(), bounds.getHeight());
+        const auto knob = juce::Rectangle<float> (bounds.getCentreX() - diameter * 0.5f,
+            bounds.getCentreY() - diameter * 0.5f, diameter, diameter);
+        const auto centre = knob.getCentre();
+        const auto radius = diameter * 0.5f;
+        const auto cyan = juce::Colour (0xff08dfff);
+        const auto violet = juce::Colour (0xffb52cff);
+        const auto angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
+
+        // Physical outer halo, machined metal rim and recessed control cap.
+        g.setColour (cyan.withAlpha (0.12f));
+        g.fillEllipse (knob.expanded (4.0f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff9db6d2),
+            knob.getX(), knob.getY(), juce::Colour (0xff111c2c),
+            knob.getRight(), knob.getBottom(), true));
+        g.fillEllipse (knob);
+        g.setColour (juce::Colour (0xff020711));
+        g.fillEllipse (knob.reduced (3.0f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff405875),
+            knob.getX() + radius * 0.25f, knob.getY() + radius * 0.12f,
+            juce::Colour (0xff080f1c), knob.getRight(), knob.getBottom(), true));
+        g.fillEllipse (knob.reduced (7.0f));
+        g.setColour (juce::Colour (0xffb6cce2).withAlpha (0.45f));
+        g.drawEllipse (knob.reduced (2.0f), 1.2f);
+
+        // Illuminated value arc and precise position marker.
+        juce::Path arc;
+        arc.addCentredArc (centre.x, centre.y, radius - 2.0f, radius - 2.0f,
+                           0.0f, rotaryStartAngle, rotaryEndAngle, true);
+        g.setColour (juce::Colour (0xff263b54));
+        g.strokePath (arc, juce::PathStrokeType (2.8f));
+        juce::Path activeArc;
+        activeArc.addCentredArc (centre.x, centre.y, radius - 2.0f, radius - 2.0f,
+                                 0.0f, rotaryStartAngle, angle, true);
+        g.setColour (violet.withAlpha (0.92f));
+        g.strokePath (activeArc, juce::PathStrokeType (3.2f));
+        const auto markerX = centre.x + std::sin (angle) * (radius - 10.0f);
+        const auto markerY = centre.y - std::cos (angle) * (radius - 10.0f);
+        g.setColour (cyan.withAlpha (0.22f));
+        g.drawLine (centre.x, centre.y, markerX, markerY, 6.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.96f));
+        g.drawLine (centre.x, centre.y, markerX, markerY, 2.2f);
+        g.setColour (cyan);
+        g.fillEllipse (markerX - 2.5f, markerY - 2.5f, 5.0f, 5.0f);
+        if (slider.isMouseOverOrDragging())
+        {
+            g.setColour (cyan.withAlpha (0.24f));
+            g.drawEllipse (knob.expanded (5.0f), 2.0f);
+        }
+    }
+
     void drawButtonBackground (juce::Graphics& g, juce::Button& button,
                                const juce::Colour&, bool highlighted, bool down) override
     {
