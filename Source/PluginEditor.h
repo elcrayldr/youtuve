@@ -8,7 +8,7 @@ class SampleGrabberAudioProcessorEditor final : public juce::AudioProcessorEdito
 {
 public:
     explicit SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor&);
-    ~SampleGrabberAudioProcessorEditor() override = default;
+    ~SampleGrabberAudioProcessorEditor() override { if (downloadInProgress) downloadProcess.kill(); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
