@@ -184,7 +184,13 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         }
         else audioProcessor.stopPreview();
     };
-    exportButton.onClick = [this] { exportAndDrag(); };
+    exportButton.onClick = [this]
+    {
+        if (exportSelectionToFile())
+            fileLabel.setText (downloadFormatBox.getSelectedId() == 2
+                ? "MP3 EXPORTED" : "WAV EXPORTED", juce::dontSendNotification);
+    };
+    exportButton.setDragCallback ([this] { exportAndDrag(); });
 
     updateSelectionReadout();
     startTimerHz (30);
