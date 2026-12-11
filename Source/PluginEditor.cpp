@@ -368,8 +368,10 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 {
     auto& cyberpunkLookAndFeel = getCyberpunkLookAndFeel();
     setSize (1152, 648);
-    getConstrainer()->setFixedAspectRatio (16.0 / 9.0);
+    // setResizable creates the constrainer; configure it only after creation.
     setResizable (true, true);
+    if (auto* constrainer = getConstrainer())
+        constrainer->setFixedAspectRatio (16.0 / 9.0);
     setResizeLimits (960, 540, 1920, 1080);
 
     juce::TextButton* buttons[] = { &loadButton, &fetchUrlButton, &setInButton, &setOutButton, &previewButton, &stopButton, &exportButton, &settingsButton, &infoButton, &saveWavButton };
