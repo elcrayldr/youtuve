@@ -350,9 +350,11 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     for (auto* slider : { &startSlider, &endSlider })
     {
         addAndMakeVisible (*slider);
-        slider->setSliderStyle (juce::Slider::LinearHorizontal);
-        slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 78, 24);
-        slider->setNumDecimalPlacesToDisplay (4);
+        slider->setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        slider->setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        slider->setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
+                                     juce::MathConstants<float>::pi * 2.75f, true);
+        slider->setNumDecimalPlacesToDisplay (3);
     }
 
     startSlider.setRange (0.0, 0.99999, 0.00001);
@@ -833,11 +835,9 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                 juce::Justification::centredLeft);
     if (! settingsVisible)
     {
-        g.setFont (juce::FontOptions (16.0f));
-        g.drawText ("DURATION", 174, 750, 220, 20, juce::Justification::centredLeft);
-        g.setFont (juce::FontOptions (17.0f));
-        g.drawText (juce::String (duration, 2) + " s", 174, 771, 220, 23,
-                    juce::Justification::centredLeft);
+        g.setFont (juce::FontOptions (11.0f).withName ("Arial"));
+        g.setColour (pale.withAlpha (0.62f));
+        g.drawText ("TRIM IN / OUT", 174, 688, 220, 18, juce::Justification::centredLeft);
     }
     g.setColour (pale.withAlpha (0.92f));
     g.setFont (juce::FontOptions (17.0f));
@@ -885,7 +885,11 @@ void SampleGrabberAudioProcessorEditor::resized()
 
     // Controls are aligned to the approved 1536 x 864 hardware artwork.
     place (loadButton, 82, 695, 76, 64);
-    place (fileLabel, 174, 714, 230, 34);
+    place (fileLabel, 174, 716, 230, 22);
+    place (startLabel, 177, 738, 76, 16);
+    place (endLabel, 282, 738, 76, 16);
+    place (startSlider, 181, 752, 68, 62);
+    place (endSlider, 286, 752, 68, 62);
 
     // URL entry is intentionally collected in a focused download dialog so the
     // main panel stays visually faithful to the approved reference.
@@ -911,10 +915,10 @@ void SampleGrabberAudioProcessorEditor::resized()
     place (selectionInfo, 440, 780, 600, 24);
 
     selectionInfo.setVisible (false);
-    startLabel.setVisible (false);
-    endLabel.setVisible (false);
-    startSlider.setVisible (false);
-    endSlider.setVisible (false);
+    startLabel.setVisible (true);
+    endLabel.setVisible (true);
+    startSlider.setVisible (true);
+    endSlider.setVisible (true);
     snapButton.setVisible (settingsVisible);
     monoButton.setVisible (settingsVisible);
     bitDepthBox.setVisible (settingsVisible);
