@@ -74,6 +74,8 @@ private:
     juce::Rectangle<int> getWaveformBounds() const;
 
     SampleGrabberAudioProcessor& audioProcessor;
+    // Lifetime is owned by this editor; never share a JUCE LookAndFeel singleton across host instances.
+    std::unique_ptr<juce::LookAndFeel> editorLookAndFeel;
     juce::TooltipWindow tooltipWindow { this, 450 };
     juce::TextButton loadButton { "OPEN AUDIO" };
     juce::TextButton fetchUrlButton { "DESCARGAR" };
