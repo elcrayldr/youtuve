@@ -32,6 +32,7 @@ juce_add_plugin(CRAY_LDR_SAMPLE_GRABBER
     VST3_CATEGORIES "Instrument" "Tools"
 )
 
+ # The approved Blender rack render is embedded in the plugin, not loaded from disk.
 juce_add_binary_data(CRAY_LDR_GUI_ASSETS
     SOURCES
         CRAY_LDR_SAMPLE_GRABBER_RENDERS/CRAY_LDR_SAMPLE_GRABBER_FRONT.png
