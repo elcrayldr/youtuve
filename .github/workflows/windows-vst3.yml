@@ -18,8 +18,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure
-        run: cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+      - name: Configure with Release symbols
+        run: >-
+          cmake -S . -B build -A x64
+          -DCMAKE_BUILD_TYPE=Release
+          "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Zi"
+          "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG:FULL"
+          "-DCMAKE_MODULE_LINKER_FLAGS_RELEASE=/DEBUG:FULL"
 
       - name: Build VST3
         run: cmake --build build --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel
@@ -29,5 +34,13 @@ jobs:
         with:
           name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-VST3
           path: build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload matching PDB debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-PDB
+          path: build/**/*.pdb
           if-no-files-found: error
           retention-days: 14
