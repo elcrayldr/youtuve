@@ -647,11 +647,13 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     };
     exportButton.setDragCallback ([this] { exportAndDrag(); });
 
-    snapButton.setVisible (false);
+    // Apply the 3D-screen layout after every child component has been created.
+    snapButton.setVisible (true);
     monoButton.setVisible (false);
     bitDepthBox.setVisible (false);
-    urlInput.setVisible (false);
+    urlInput.setVisible (true);
     downloadFormatBox.setVisible (false);
+    resized();
     refreshWaveformCache();
     updateSelectionReadout();
     startTimerHz (60);
