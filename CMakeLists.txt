@@ -61,6 +61,10 @@ target_link_libraries(CRAY_LDR_SAMPLE_GRABBER
         juce::juce_recommended_warning_flags
 )
 
+if (WIN32)
+    target_link_libraries(CRAY_LDR_SAMPLE_GRABBER PRIVATE windowscodecs ole32)
+endif()
+
 if (MSVC)
     target_compile_options(CRAY_LDR_SAMPLE_GRABBER PRIVATE /W4 /permissive-)
 endif()
