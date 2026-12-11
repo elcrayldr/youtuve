@@ -491,7 +491,7 @@ void SampleGrabberAudioProcessorEditor::timerCallback()
             return;
         }
         const auto output = downloadOutput.trim();
-        const auto line = output.fromLastOccurrenceOf ("\\n", false, false).trim();
+        const auto line = output.fromLastOccurrenceOf ("\n", false, false).trim();
         if (line.isNotEmpty())
             fileLabel.setText ("DOWNLOAD: " + line.substring (0, 100), juce::dontSendNotification);
         fetchUrlButton.setButtonText ("DOWNLOADING...");
