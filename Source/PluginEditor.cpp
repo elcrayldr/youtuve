@@ -426,8 +426,12 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         label->setColour (juce::Label::textColourId, juce::Colour::fromRGB (235, 231, 210));
         label->setFont (juce::FontOptions (12.0f).withName ("Arial"));
     }
-    startLabel.setText ("START", juce::dontSendNotification);
-    endLabel.setText ("END", juce::dontSendNotification);
+    startLabel.setText ("IN  0.000", juce::dontSendNotification);
+    endLabel.setText ("OUT  1.000", juce::dontSendNotification);
+    startLabel.setJustificationType (juce::Justification::centred);
+    endLabel.setJustificationType (juce::Justification::centred);
+    startSlider.setTooltip ("IN trim: rotate to move the start point of the selected audio.");
+    endSlider.setTooltip ("OUT trim: rotate to move the end point of the selected audio.");
     selectionInfo.setJustificationType (juce::Justification::centredRight);
     selectionInfo.setFont (juce::FontOptions (11.0f).withName ("Arial"));
 
@@ -990,6 +994,8 @@ void SampleGrabberAudioProcessorEditor::refreshWaveformCache()
 
 void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
 {
+    startLabel.setText ("IN  " + juce::String (startSlider.getValue(), 3), juce::dontSendNotification);
+    endLabel.setText ("OUT  " + juce::String (endSlider.getValue(), 3), juce::dontSendNotification);
     const auto startSeconds = audioProcessor.getSourceDurationSeconds() * startSlider.getValue();
     const auto endSeconds = audioProcessor.getSourceDurationSeconds() * endSlider.getValue();
     const auto duration = juce::jmax (0.0, endSeconds - startSeconds);
