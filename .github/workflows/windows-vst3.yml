@@ -1,3 +1,4 @@
+# Re-run strict validation on the approved Antigravity GUI branch.
 name: Windows VST3 Build
 
 on:
