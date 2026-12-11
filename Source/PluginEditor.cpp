@@ -83,10 +83,6 @@ juce::Image createCrayLdrLogo()
 #else
     return juce::ImageFileFormat::loadFrom (decoded.getData(), decoded.getDataSize());
 #endif
-    juce::MemoryOutputStream decoded;
-    if (! juce::Base64::convertFromBase64 (decoded, encoded))
-        return {};
-    return juce::ImageFileFormat::loadFrom (decoded.getData(), decoded.getDataSize());
 }
 
 class CyberpunkLookAndFeel final : public juce::LookAndFeel_V4
