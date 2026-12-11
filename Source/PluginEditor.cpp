@@ -44,6 +44,7 @@ juce::File findSampleGrabberTool (const juce::String& executableName)
         return juce::File (juce::String (resolved));
 #endif
     return {};
+}
 
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
