@@ -788,7 +788,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         const auto& peaks = cachedWaveformPeaks;
         const auto mid = wave.getCentreY();
         const auto totalPeaks = peaks.size();
-        for (int x = 0; x < juce::roundToInt (wave.getWidth()); ++x)
+        for (int x = 0; x < juce::roundToInt (wave.getWidth()) && totalPeaks > 0; ++x)
         {
             const auto position = waveformViewStart
                 + (static_cast<double> (x) / wave.getWidth()) * visibleRange;
