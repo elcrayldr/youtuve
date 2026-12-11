@@ -51,6 +51,7 @@ target_compile_definitions(CRAY_LDR_SAMPLE_GRABBER
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
+        JUCE_USE_MP3AUDIOFORMAT=1
         JUCE_VST3_CAN_REPLACE_VST2=0
 )
 
