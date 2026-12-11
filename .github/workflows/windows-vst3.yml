@@ -3,7 +3,7 @@ name: Windows VST3 Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, gui/modern-futuristic-sample-grabber-main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
