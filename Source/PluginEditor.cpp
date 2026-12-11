@@ -589,7 +589,6 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (violet.withAlpha (0.31f + (1.0f - pulse) * 0.25f));
     g.drawLine (1507.0f, 44.0f, 1507.0f, 815.0f, 5.0f);
     g.drawLine (1150.0f, 20.0f, 1507.0f, 44.0f, 3.0f);
-    return;
 
     auto metalPanel = [&g] (float x, float y, float w, float h, juce::Colour edge)
     {
@@ -642,6 +641,9 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (violet.withAlpha (0.09f));
         g.drawLine (1437.0f, y, 1488.0f, y, 4.0f);
     }
+
+    // DIAGNOSTIC STAGE 1F: metal panels, recessed glass and side light slots.
+    return;
 
     // Ambient light sweeps across the chassis without affecting audio processing.
     const auto sweepX = 180.0f + 1180.0f * (0.5f + 0.5f * std::sin (animationPhase * 0.31f));
