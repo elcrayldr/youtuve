@@ -1,6 +1,8 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <functional>
+#include <utility>
 #include "PluginProcessor.h"
 
 class SampleGrabberExportButton final : public juce::TextButton
