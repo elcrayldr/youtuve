@@ -2,13 +2,87 @@
 #include <cmath>
 #if JUCE_WINDOWS
  #include <Windows.h>
+ #include <wincodec.h>
 #endif
 
 namespace
 {
+#if JUCE_WINDOWS
+juce::Image loadJpegWithWindowsImagingComponent (const void* bytes, size_t byteCount)
+{
+    if (bytes == nullptr || byteCount == 0 || byteCount > 0xffffffffu)
+        return {};
+
+    const auto comResult = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED);
+    const auto shouldUninitialize = SUCCEEDED (comResult);
+    if (FAILED (comResult) && comResult != RPC_E_CHANGED_MODE)
+        return {};
+
+    IWICImagingFactory* factory = nullptr;
+    IWICStream* stream = nullptr;
+    IWICBitmapDecoder* decoder = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* converter = nullptr;
+    juce::Image result;
+
+    HRESULT hr = CoCreateInstance (CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS (&factory));
+    if (SUCCEEDED (hr))
+        hr = factory->CreateStream (&stream);
+    if (SUCCEEDED (hr))
+        hr = stream->InitializeFromMemory (const_cast<BYTE*> (static_cast<const BYTE*> (bytes)),
+                                           static_cast<DWORD> (byteCount));
+    if (SUCCEEDED (hr))
+        hr = factory->CreateDecoderFromStream (stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder);
+    if (SUCCEEDED (hr))
+        hr = decoder->GetFrame (0, &frame);
+    if (SUCCEEDED (hr))
+        hr = factory->CreateFormatConverter (&converter);
+
+    UINT width = 0, height = 0;
+    if (SUCCEEDED (hr))
+        hr = frame->GetSize (&width, &height);
+    if (SUCCEEDED (hr) && width > 0 && height > 0 && width <= 8192 && height <= 8192)
+        hr = converter->Initialize (frame, GUID_WICPixelFormat32bppBGRA,
+                                    WICBitmapDitherTypeNone, nullptr, 0.0,
+                                    WICBitmapPaletteTypeCustom);
+    else if (SUCCEEDED (hr))
+        hr = E_INVALIDARG;
+
+    if (SUCCEEDED (hr))
+    {
+        result = juce::Image (juce::Image::ARGB, static_cast<int> (width),
+                              static_cast<int> (height), true);
+        juce::Image::BitmapData bitmap (result, juce::Image::BitmapData::writeOnly);
+        hr = converter->CopyPixels (nullptr, static_cast<UINT> (bitmap.lineStride),
+                                    static_cast<UINT> (bitmap.size), bitmap.data);
+        if (FAILED (hr))
+            result = {};
+    }
+
+    if (converter != nullptr) converter->Release();
+    if (frame != nullptr) frame->Release();
+    if (decoder != nullptr) decoder->Release();
+    if (stream != nullptr) stream->Release();
+    if (factory != nullptr) factory->Release();
+    if (shouldUninitialize)
+        CoUninitialize();
+
+    return result;
+}
+#endif
+
 juce::Image createCrayLdrLogo()
 {
     static const char* encoded = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA8LDA0MCg8NDA0REA8SFyYZFxUVFy8iJBwmODE7OjcxNjU9RVhLPUFUQjU2TWlOVFteY2RjPEpsdGxgc1hhY1//2wBDARARERcUFy0ZGS1fPzY/X19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX1//wgARCABkANwDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAUBAgMEBv/EABgBAQEBAQEAAAAAAAAAAAAAAAABAgME/9oADAMBAAIQAxAAAAHhrwRrPbXjDsywJSwERMAABIRpVxrkmjWmelSYUiQAIAAmCgkIJgCZIL2MSYAAlwn7tccG+eW/PnpvmLue1eXtAlYLhQsFbFSQAksR1drLUXKvSedM6dGWbSLaGWlIRxTLg3waZct15g6Md8Laua4pYqbNuV6gMKTXNmYsSz5XmpC7iqOr+ffpzdGPEt+qYSyxpdeZNpnDTFr56nV+TnGvJ1SmF+hUvQnIlCSJvXpscL2fm7IndlLi241dmm3XC3PPNzLSywx6eZpG6V9lWlOtMmjVJ1r18qhkcEPlhzVmsXYqtx3z7cup2oqVzWym1DVipC9qSOUfZx1LtGR24YhtiB3ctagBF9ecrTMAsBNQCAAAAAsBEAACgEgAAAAKAAAn/8QAJhAAAgEEAQQBBQEAAAAAAAAAAQIDAAQREhMQICEwFCIjMTNAMv/aAAgBAQABBQL471wtXG1cZrjNMcdMegIzezHfk1k+i0J0b/X9EWskDRsp/SlymHhhIMpVpPRk9+KZde62bEvJh3+ptwqGRuD3xxO9R25Un89qHDOInfSKtIanZdOopLdjGLU0bU0QEo90VvX4pm1VQWOpNEY6MjKMHFC3OlIu7SxmNq4ZMaFaThjqWTjT5UhK51mfaTttY6dxGsLGaaReYoiRj5a5nxw2iZa8/VIoNrbx7vdyYWrRaujmWFYlqebiqGXlWGMC6u8sYbcR1PPqO2FN3JCrLIZGSRkobEyZEMMIiE83JR+xBd/ptztBGohhkYu1RjjhY7NZL5uG3nReGGFSFYhKkui3fCuqXUmTQBJt4htVxyl7eBleVYzUz8cdq52un8VAm8t02sdQjjt4IdKlm3kduNEmR6ltw1FSpxWOsK7Ss2qVHC0lEJEtv9S8zCYGOdCeGIkmpzm2tFwkrbSVZipIeVykKVkIs85kq2GZbtvFR3OKPHKHj0onoKttd5U3jjtlWpJFjEjlyZBHDUfh+RJgwwdiyt9qHos6cb3LtUbal5Gc1bvpTsXPQHFcmaI6xuUZJlepLmiSTTHJ658KcGdst358egUTn0j8/wAH/8QAIREAAQMEAQUAAAAAAAAAAAAAAQACEQMSICEQEyIwUFH/2gAIAQMBAT8BhRlVfY2UD5Kw7ZCcS/Tlc+21AQM5Q5K6R+oU97Pvv//EAB0RAAICAgMBAAAAAAAAAAAAAAARASACMBAhQUD/2gAIAQIBAT8BYx1xh7cSIQoehE0Y+eieYHfy00Z5ZaJ+b//EADMQAAEDAgQEBAUCBwAAAAAAAAEAAhEhMRASQVEgIoGRAzBhcTIzQEKxEyNDUFKSocHw/9oACAEBAAY/Ars/uV2919vdaK7e6yi+p8qgt5t+K6v5Boj9SWADMoITG91Is5Z32RLbeTfyI14h6os8SsGhUoF1SE5x+6g+goKbol0GLKvECs36sL5y+cmNa6Y4a0PqquVHLc8cv7YFx0wsVXCSKKYwzOMUnANC9NMBy3X7jXAIZYr3RddUAQzX1To4s5HssxWd1m6LIHUb8S5QoDXFOzLOdEPdGBpKrYLINb4Of0UbID+J3QpMo0TtmpvhtqbqTVyysvxRotgFOmi5Vlk1WRgrZZnGv4WRlvyvX/a6qD7KvuVmOFdBJRO6c7ojHsq9US74nGUXFQ2g4xN1kGl8ICzE1GGV1tIQc9A+IbeqzXThvVZMB3Uf1YT1Wd/xfhANsi46KnZSyhUOEcIRdthsN0YRcdUXjVR/wXM6SqodEXbpxwc7opc6myygcxVTACgUavZNb1wh9fVaFUrjdGNkWhS7mVeykrKNsAZhZX0ULKo1jGbei5eUIu1XNg7/ACpONFD6hSDIxzBbe6jw+6k8UKUBsPII3/kn/8QAJxABAAICAQQBBQADAQAAAAAAAQARITFBEFFhcSAwgZGhsUDh8MH/2gAIAQEAAT8hpkRjS5h5fygkGfk4H8lQwVsn5+ZCs8qlfRrplqVFeZmW95nv08ieZFXb8a6UPg4e8uolK6lf45AQgMqSxoePMsA3uPYxK0ADTDBpfRCKEfIOjc+0fgSrcYQrOnoI1/wgaOCRD+VR2j8AlSpUSvjUCftY1MJA15ZdTteYnx8ENxlRbgh30e4mDZ1VBbRFTlOPCcLPROFvsqNoCPKambb8CBMYbc2AujiHrAuI6y5WcZvtEVBPcpWgtYaWJoUiQSp56d9lFxuUSoO3RkLvhLw901GF9teVMS4cXGuLegLnBcdJahi+0V+BAe25Rzp7d4lXBjgQMMzU/kWpVWW7uWC2QtuBjwy/0a+4/wAWVJBSpM/3bKFM5enTeekpjxr7xvGrfZAqzeUJzWsJwysfDKL2ZBNB9zgh7Lv7S/gQ7l0yxEtAl7YGnaA0qzcdJk99w5CRWLiPfxF0syhhnrGn0nj63FeFhBX0ACARHauZLxhGJnWEPvTPtCzqwgWF3QmKfNzFtty9ahCJSAjNTOeP2dAQKugm8S6NfmWRh2NdGAEFaPMxpGg0mBHYRjjH4IYRty9KjwZTztV9ulDyT8pk02zClxLi+XvDyj+ptee6WvquGX+LovL8EIQXW4DXC4qqu2NX91KYF1Sv/fqJVYWPASwuFruR2vucwqtHpeYhatlt72gKbc7G3jptfSEDAFAlbcw7t/1H7uKbD/rK9TBue+5TTGoNOzcqRo4ZYbU/cVlwHIJtKpyIjCliFtu3EsNL4jhxwGiEa1/9/wDPRWyA5SGKnx79yzhJeWyoxTpj0NwJZhisxH2G5oyhj3CStaOgWVmr9D/c5a1XVXaqXNH9iVnUBPJ3O8Kaum+BBMF+UdIq8vTJaAA+CkJwalHS01La2Q+/oDAa2+b02i4cHB9F0HtFVV2/4H//2gAMAwEAAgADAAAAEAgcgUddNWhXSxyepNRPfLv9tucdZZjoFAknv4RgHBBSlEE/q6OUOM/tMpW2Q0phN5E7PHWSvIhzdfE8UfU8TYYXffQYQAw4wgg//8QAIREAAwABAwUBAQAAAAAAAAAAAAERIRAgMTBBUXHRYYH/2gAIAQMBAT8QrzomyjYVSi6jW3IskJGOfx+BMRPV+fwkJb2GuqVQSFE8Xr4QRsc9aNwVYm3q2JDUwRXByyzAkLLJk4oq1BKarOSkrL2Idx8CagsjWYScF0YqJTYhq9VdD//EAB4RAQEBAAICAwEAAAAAAAAAAAERABAhIDEwQXFR/9oACAECAQE/EPxvxn+PGiZPkXccXYyFZa3zME5GZ+6Zs6OAuY94ByPvPbDe9UO8kJpUctc9E1mSy5g1y3TjoTBrDTu4q71gVyK5hh6uEenMcDme8ty4ZyGavhfM+H//xAAoEAEAAgEDAgUFAQEAAAAAAAABABEhMUFRYXEQgZGh0SAwscHh8PH/2gAIAQEAAT8QdZ6KEZbsYRlugZyTtUF3JAKRMIs7P2wXD6S5CjQDVjd6CW8svvPXxqErxaGhGkqVKlEqUSiUSnWUdYPKqdWop1B6xRoXtO5nUesvk9YWNjTzD+5FdfVgxY1pb9AS0qVMat5FaRCpBQaZjCfYNadJS6DLuVvH6KlSvo1TVSoK29bl+4a4djCv2fk7/wC6QQHYVzvAi4IdumtbTbG4qvP6a8K8KsjgYFUmEjla0jKgS3wWQMS+ldoMfSvhwr/UMlyCW8L+ZlGmnZLOazGb2ek00wGg6e/0A8Fk8F1ke0qLbbnw1hbwVLptnAPmWxFgVnVOnEt4rTbW9/CSvoyvVfujQqAgPX1JSo9SUjXbT2uLKhCgCroBaw5tGDND2t9iVc9w7KxdcSIWGmkLoRKIq7sudE8BcsYXNg2V1+I3wFgvBewRJKQoSBoVrjVlK+3Nl0LwKYFuRQGqxYmKBaa4gABWUwmkGNWGYO3A/wC4hOoQ8vBuzVFaq7sHfrEmM1lgLQ6x3oEP22gWMi+59/xMOUgFS7YSWqrEvGYLiOTQB3lCxiLyaxcdr4hBFVCKtq92XwowDVcE1ggLUcFfMqIQDqXa2kAYVsoDrMySopBexDzLtbrsV5yhW31v4JktaYvszGkgNF6v5Ywlpdd2IXBmbDQ838RzFDQf0f1FyKmnVn4jBD7F28xgjBU61hQQKd19vBKR2632XT0zEj1OwbF8bwsej/D8xZYmrMdRyxSqqrqvjUENihwb9F2iR5NwBFV2FwvmLQWDd1BD0u4RtjEtSXV5jtAQmxuvGLggoZeh0+Yp14L5XjEIqAKVutX/AHEA15fXwwguuoeP+M1skvLx+CCRS0BwQ15gaQsAxnV+JnjQvOXhYB3HLAabwzev7LtSrFutj2JYJIeOCH22qwV4hb1ayviIyKarq+FRXgGIKABAquCVGYWzfYeXgwNqBasBtlDd/wAq6QWwRTU4maBNT/07wS0Vtt6ntKJbeAW71qwNQk6NmGbxRpov7HeXDDobXNZelX+Qf2LTfxDL+oI6zArdqGVaH4ilWUrcDfPMLM8Js0rHHEGPAYMW0hNV78L/AGJUVy/6VHgDswgTQjTB5kEzChuc1maYC9z/ANjN2ir1gADvhr25jZhC60Vo1nPDXtEKYBcHCDBvpHdvL0DQfKagGqubk+Y5AiI1bBEbEbVgO0YAvSABVEeh/blcOVOwwTMcQbCe7KSRhy8txABNQ1PX8oBSAArjTvFmsOjr39OkW+EPvoe7KCut7Bg/cMCKJojpD6ZxtO5vLAK0nI9HZ6TEkttnludSYC52SlZHVz6EG6etA52gTatLphuFKXpSh5byyuHE0vwROoBXC/p1juoqN8qv8peIdtsRTUpvRu2j0bHvhiPjhwpVnMvoyTgCgjB1TpzdL6sSmIAoIOjvBfFVpUehxGVe+y7vxLRsi7ltudesvwgoND+y4YCQ2TFGDzRBT2R6PAZfAt63j0WuaXkf04laZ2r0R4TbwIDBTCbOItY22K8zSWlhuePI+YjdrUtfCkpQC9AK8L8Lfj6tunaV+E2Ou3vHJbtcLYt/XVwUdwN19er4hBZHSBjoxGII/YoIGw06R2rRV6/Y2+x//9k=";
+    juce::MemoryOutputStream decoded;
+    if (! juce::Base64::convertFromBase64 (decoded, encoded))
+        return {};
+#if JUCE_WINDOWS
+    return loadJpegWithWindowsImagingComponent (decoded.getData(), decoded.getDataSize());
+#else
+    return juce::ImageFileFormat::loadFrom (decoded.getData(), decoded.getDataSize());
+#endif
     juce::MemoryOutputStream decoded;
     if (! juce::Base64::convertFromBase64 (decoded, encoded))
         return {};
