@@ -833,29 +833,42 @@ void SampleGrabberAudioProcessorEditor::resized()
                              juce::roundToInt (width * sx), juce::roundToInt (height * sy));
     };
 
-    loadButton.setButtonText ("OPEN FILE");
-    fetchUrlButton.setButtonText ("IMPORT URL");
+    // Main controls sit inside the approved 3D render's recessed glass display.
+    loadButton.setButtonText ("OPEN AUDIO");
+    fetchUrlButton.setButtonText ("DESCARGAR");
     previewButton.setButtonText (audioProcessor.isPreviewing() ? "PLAYING..." : "PREVIEW");
     stopButton.setButtonText ("STOP");
-    exportButton.setButtonText ("EXPORT + DRAG");
+    exportButton.setButtonText ("DRAG TO DAW");
+    saveWavButton.setButtonText ("EXPORT WAV");
 
-    // Controls are positioned inside the 3D rack's central glass display.
     place (urlInput, 410, 281, 410, 27);
     place (fetchUrlButton, 826, 281, 94, 27);
     place (loadButton, 410, 311, 112, 23);
-    place (fileLabel, 530, 311, 390, 23);
+    place (fileLabel, 530, 311, 250, 23);
+    place (saveWavButton, 786, 311, 134, 23);
+
+    place (selectionInfo, 410, 422, 510, 15);
+    place (snapButton, 410, 443, 105, 20);
+    place (previewButton, 410, 462, 112, 22);
+    place (stopButton, 528, 462, 72, 22);
+    place (exportButton, 606, 462, 154, 22);
+
+    urlInput.setVisible (true);
+    snapButton.setVisible (true);
+    saveWavButton.setVisible (true);
 
     startLabel.setVisible (false);
     endLabel.setVisible (false);
     startSlider.setVisible (false);
     endSlider.setVisible (false);
-    place (selectionInfo, 410, 422, 510, 15);
-    place (snapButton, 410, 443, 105, 20);
-    place (monoButton, 518, 443, 62, 20);
-    place (bitDepthBox, 586, 442, 122, 22);
-    place (previewButton, 410, 462, 125, 22);
-    place (stopButton, 541, 462, 76, 22);
-    place (exportButton, 623, 462, 160, 22);
+    monoButton.setVisible (false);
+    bitDepthBox.setVisible (false);
+    zoomBox.setVisible (false);
+    downloadFormatBox.setVisible (false);
+    setInButton.setVisible (false);
+    setOutButton.setVisible (false);
+    settingsButton.setVisible (false);
+    infoButton.setVisible (false);
 }
 
 void SampleGrabberAudioProcessorEditor::refreshWaveformCache()
