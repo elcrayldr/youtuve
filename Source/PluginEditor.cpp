@@ -572,13 +572,12 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     chassis.lineTo (12.0f, 46.0f);
     chassis.closeSubPath();
 
-    // DIAGNOSTIC STAGE 1D: gradient chassis body plus the thin chassis outline.
+    // DIAGNOSTIC STAGE 1E: proven chassis fill/outline plus the secondary bevel and edge lighting.
+    g.setColour (juce::Colour (0xff000208));
+    g.fillPath (chassis, juce::AffineTransform::translation (0.0f, 8.0f));
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff526984), 0.0f, 0.0f,
         juce::Colour (0xff07101e), 1536.0f, 864.0f, false));
     g.fillPath (chassis);
-    g.setColour (juce::Colour (0xff9db6d2).withAlpha (0.62f));
-    g.strokePath (chassis, juce::PathStrokeType (2.5f));
-    return;
     g.setColour (juce::Colour (0xff9db6d2).withAlpha (0.62f));
     g.strokePath (chassis, juce::PathStrokeType (2.5f));
     g.setColour (juce::Colour (0xff00030a));
@@ -590,6 +589,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (violet.withAlpha (0.31f + (1.0f - pulse) * 0.25f));
     g.drawLine (1507.0f, 44.0f, 1507.0f, 815.0f, 5.0f);
     g.drawLine (1150.0f, 20.0f, 1507.0f, 44.0f, 3.0f);
+    return;
 
     auto metalPanel = [&g] (float x, float y, float w, float h, juce::Colour edge)
     {
