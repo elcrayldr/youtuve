@@ -20,6 +20,9 @@ private:
     void timerCallback() override;
     void chooseAudioFile();
     void fetchDirectAudioUrl();
+    bool startMediaDownload (const juce::String& address);
+    void finishMediaDownload();
+    bool exportSelectionToFile();
     void exportAndDrag();
     void updateSelectionReadout();
     void setSelectionFromWaveform (int x);
@@ -30,6 +33,7 @@ private:
     juce::TextButton loadButton { "OPEN AUDIO" };
     juce::TextButton fetchUrlButton { "IMPORT URL" };
     juce::TextEditor urlInput;
+    juce::ComboBox downloadFormatBox;
     juce::TextButton previewButton { "PREVIEW" };
     juce::TextButton stopButton { "STOP" };
     juce::TextButton exportButton { "DRAG TO DAW" };
@@ -43,6 +47,12 @@ private:
     juce::Label endLabel;
     juce::Label selectionInfo;
     juce::File lastExportedFile;
+    juce::ChildProcess downloadProcess;
+    juce::File downloadOutputFile;
+    juce::String downloadOutput;
+    bool downloadInProgress = false;
+    bool downloadCancelRequested = false;
+    bool downloadFailed = false;
     bool draggingStart = false;
     bool draggingEnd = false;
     bool draggingStartKnob = false;
