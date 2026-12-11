@@ -309,14 +309,6 @@ public:
     }
 };
 
-CyberpunkLookAndFeel& getCyberpunkLookAndFeel()
-{
-    // JUCE GUI objects are created lazily after the host has loaded the VST3,
-    // never from the DLL loader's static-initialisation phase.
-    static CyberpunkLookAndFeel lookAndFeel;
-    return lookAndFeel;
-}
-
 const juce::Image& getCrayLdrLogo()
 {
     // Decode on first editor paint, not during DLL static initialization.
@@ -366,7 +358,8 @@ juce::File findSampleGrabberTool (const juce::String& executableName)
 SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrabberAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    auto& cyberpunkLookAndFeel = getCyberpunkLookAndFeel();
+    editorLookAndFeel = std::make_unique<CyberpunkLookAndFeel>();
+    auto& cyberpunkLookAndFeel = *editorLookAndFeel;
     setSize (1152, 648);
     getConstrainer()->setFixedAspectRatio (16.0 / 9.0);
     setResizable (true, true);
