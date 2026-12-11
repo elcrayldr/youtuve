@@ -55,7 +55,7 @@ juce::Image loadJpegWithWindowsImagingComponent (const void* bytes, size_t byteC
                               static_cast<int> (height), true);
         juce::Image::BitmapData bitmap (result, juce::Image::BitmapData::writeOnly);
         hr = converter->CopyPixels (nullptr, static_cast<UINT> (bitmap.lineStride),
-                                    static_cast<UINT> (bitmap.size), bitmap.data);
+                                    static_cast<UINT> (bitmap.lineStride * bitmap.height), bitmap.data);
         if (FAILED (hr))
             result = {};
     }
