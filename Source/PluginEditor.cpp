@@ -104,7 +104,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     snapButton.setToggleState (true, juce::dontSendNotification);
 
     addAndMakeVisible (bitDepthBox);
-    urlInput.setTooltip ("Paste a direct HTTP or HTTPS audio-file URL. Video and streaming pages are not supported.");
+    urlInput.setTooltip ("Paste a supported audio or media page URL. yt-dlp handles compatible sources; provider restrictions still apply.");
     loadButton.setTooltip ("Load an audio file from your computer.");
     fetchUrlButton.setTooltip ("Download and convert audio from a supported URL using yt-dlp and FFmpeg.");
     previewButton.setTooltip ("Preview the selected IN / OUT region.");
