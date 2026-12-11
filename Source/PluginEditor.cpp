@@ -183,13 +183,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
         }
         else audioProcessor.stopPreview();
     };
-    exportButton.onClick = [this]
-    {
-        if (exportSelectionToFile())
-            fileLabel.setText (downloadFormatBox.getSelectedId() == 2
-                ? "MP3 EXPORTED — DRAG TO DAW" : "WAV EXPORTED — DRAG TO DAW",
-                juce::dontSendNotification);
-    };
+    exportButton.onClick = [this] { exportAndDrag(); };
 
     updateSelectionReadout();
     startTimerHz (30);
@@ -488,8 +482,21 @@ void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 
 void SampleGrabberAudioProcessorEditor::timerCallback()
 {
-    if (downloadInProgress && ! downloadProcess.isRunning())
-        finishMediaDownload();
+    if (downloadInProgress)
+    {
+        downloadOutput += downloadProcess.readAllProcessOutput();
+        if (! downloadProcess.isRunning())
+        {
+            finishMediaDownload();
+            return;
+        }
+        const auto output = downloadOutput.trim();
+        const auto line = output.fromLastOccurrenceOf ("\\n", false, false).trim();
+        if (line.isNotEmpty())
+            fileLabel.setText ("DOWNLOAD: " + line.substring (0, 100), juce::dontSendNotification);
+        fetchUrlButton.setButtonText ("DOWNLOADING...");
+        stopButton.setButtonText ("CANCEL");
+    }
 
     const auto path = audioProcessor.getLoadedFilePath();
     const auto name = audioProcessor.getLoadedFileName();
@@ -729,6 +736,8 @@ void SampleGrabberAudioProcessorEditor::exportAndDrag()
 {
     if (! exportSelectionToFile())
         return;
+    fileLabel.setText (lastExportedFile.getFileName() + " — READY FOR DAW",
+                       juce::dontSendNotification);
     juce::DragAndDropContainer::performExternalDragDropOfFiles (
         juce::StringArray { lastExportedFile.getFullPathName() }, true, this);
 }
