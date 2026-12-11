@@ -53,6 +53,7 @@ target_compile_definitions(CRAY_LDR_SAMPLE_GRABBER
 target_link_libraries(CRAY_LDR_SAMPLE_GRABBER
     PRIVATE
         juce::juce_audio_utils
+        CRAY_LDR_GUI_ASSETS
         juce::juce_audio_processors
         juce::juce_gui_extra
     PUBLIC

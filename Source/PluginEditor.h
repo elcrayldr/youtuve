@@ -74,6 +74,7 @@ private:
     juce::Rectangle<int> getWaveformBounds() const;
 
     SampleGrabberAudioProcessor& audioProcessor;
+    juce::Image rackImage;
     // Lifetime is owned by this editor; never share a JUCE LookAndFeel singleton across host instances.
     std::unique_ptr<juce::LookAndFeel> editorLookAndFeel;
     juce::TooltipWindow tooltipWindow { this, 450 };
@@ -117,6 +118,9 @@ private:
 
     bool draggingStart = false;
     bool draggingEnd = false;
+    bool draggingStartKnob = false;
+    bool draggingEndKnob = false;
+    int lastKnobMouseY = 0;
     float animationPhase = 0.0f;
     double waveformZoom = 1.0;
     double waveformViewStart = 0.0;
