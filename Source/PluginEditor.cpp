@@ -986,6 +986,41 @@ void SampleGrabberAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
     draggingEndKnob = false;
 }
 
+SampleGrabberAudioProcessorEditor::~SampleGrabberAudioProcessorEditor()
+{
+    stopAndJoinDownloadThread();
+    for (auto* component : { static_cast<juce::Component*> (&loadButton),
+                             static_cast<juce::Component*> (&fetchUrlButton),
+                             static_cast<juce::Component*> (&setInButton),
+                             static_cast<juce::Component*> (&setOutButton),
+                             static_cast<juce::Component*> (&previewButton),
+                             static_cast<juce::Component*> (&stopButton),
+                             static_cast<juce::Component*> (&exportButton),
+                             static_cast<juce::Component*> (&settingsButton),
+                             static_cast<juce::Component*> (&infoButton),
+                             static_cast<juce::Component*> (&saveWavButton),
+                             static_cast<juce::Component*> (&downloadFormatBox),
+                             static_cast<juce::Component*> (&zoomBox),
+                             static_cast<juce::Component*> (&bitDepthBox),
+                             static_cast<juce::Component*> (&snapButton),
+                             static_cast<juce::Component*> (&monoButton),
+                             static_cast<juce::Component*> (&startSlider),
+                             static_cast<juce::Component*> (&endSlider) })
+        component->setLookAndFeel (nullptr);
+}
+
+void SampleGrabberAudioProcessorEditor::stopAndJoinDownloadThread()
+{
+    downloadCancelRequested.store (true);
+    {
+        std::lock_guard<std::mutex> lock (downloadMutex);
+        if (activeDownloadProcess != nullptr)
+            activeDownloadProcess->kill();
+    }
+    if (downloadThread.joinable())
+        downloadThread.join();
+}
+
 void SampleGrabberAudioProcessorEditor::timerCallback()
 {
     if (downloadCompletedPending.exchange (false))
