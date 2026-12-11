@@ -361,6 +361,8 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     editorLookAndFeel = std::make_unique<CyberpunkLookAndFeel>();
     auto& cyberpunkLookAndFeel = *editorLookAndFeel;
     setSize (1152, 648);
+    // The hardware chassis is the visible boundary; leave the component corners transparent.
+    setOpaque (false);
     // setResizable creates the constrainer; configure it only after creation.
     setResizable (true, true);
     if (auto* constrainer = getConstrainer())
@@ -607,10 +609,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     const auto ink = juce::Colour (0xff030814);
     const auto pulse = 0.5f + 0.5f * std::sin (animationPhase);
 
-    g.fillAll (ink);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a2b43), 0.0f, 0.0f,
-        juce::Colour (0xff02050c), 1536.0f, 864.0f, false));
-    g.fillRect (0, 0, 1536, 864);
+    // No full-rectangle backdrop: transparent corners let the physical chassis define the UI boundary.
 
     // Dark titanium chassis with chamfered corners and a machined double edge.
     juce::Path chassis;
@@ -927,6 +926,28 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     }
     screw (45, 39); screw (1490, 39); screw (45, 825); screw (1490, 825);
     screw (414, 194); screw (1120, 194); screw (414, 671); screw (1120, 671);
+
+    // Integrated glass cover: subtle top reflection and a broad diagonal sheen.
+    {
+        juce::Graphics::ScopedSaveState glassState (g);
+        juce::Path glassClip;
+        glassClip.addRoundedRectangle (145.0f, 260.0f, 1246.0f, 218.0f, 8.0f);
+        g.reduceClipRegion (glassClip);
+        g.setGradientFill (juce::ColourGradient (
+            juce::Colours::white.withAlpha (0.105f), 250.0f, 261.0f,
+            juce::Colours::white.withAlpha (0.0f), 820.0f, 390.0f, false));
+        g.fillRect (145, 260, 1246, 218);
+        juce::Path reflection;
+        reflection.startNewSubPath (190.0f, 263.0f);
+        reflection.lineTo (560.0f, 263.0f);
+        reflection.lineTo (790.0f, 478.0f);
+        reflection.lineTo (690.0f, 478.0f);
+        reflection.closeSubPath();
+        g.setColour (juce::Colours::white.withAlpha (0.026f));
+        g.fillPath (reflection);
+        g.setColour (juce::Colours::white.withAlpha (0.16f));
+        g.drawLine (165.0f, 263.0f, 1368.0f, 263.0f, 1.0f);
+    }
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
