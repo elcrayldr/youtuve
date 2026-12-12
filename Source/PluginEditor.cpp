@@ -8,6 +8,19 @@
 
 namespace
 {
+// Calibrated against the approved 1920x1080 Blender front render.
+// One transform is shared by the glass UI, child components and waveform hit area.
+constexpr float kScreenScaleX = 1.1970f;
+constexpr float kScreenScaleY = 1.2415f;
+constexpr float kScreenOffsetX = -21.224f;
+constexpr float kScreenOffsetY = -29.375f;
+
+constexpr float kKnobTopY = 372.0f;
+constexpr float kKnobBottomY = 520.0f;
+constexpr float kKnobLeftX = 320.0f;
+constexpr float kKnobRightX = 1218.0f;
+constexpr float kKnobHitRadius = 64.0f;
+
 #if JUCE_WINDOWS
 juce::Image loadJpegWithWindowsImagingComponent (const void* bytes, size_t byteCount)
 {
@@ -684,15 +697,11 @@ juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() cons
 {
     const auto sx = static_cast<float> (getWidth()) / 1536.0f;
     const auto sy = static_cast<float> (getHeight()) / 864.0f;
-    constexpr float screenScaleX = 1.1970f;
-    constexpr float screenScaleY = 1.2415f;
-    constexpr float screenOffsetX = -21.224f;
-    constexpr float screenOffsetY = -29.375f;
-    const auto x = screenOffsetX + 410.0f * screenScaleX;
-    const auto y = screenOffsetY + 343.0f * screenScaleY;
+    const auto x = kScreenOffsetX + 410.0f * kScreenScaleX;
+    const auto y = kScreenOffsetY + 343.0f * kScreenScaleY;
     return { juce::roundToInt (x * sx), juce::roundToInt (y * sy),
-             juce::roundToInt (505.0f * screenScaleX * sx),
-             juce::roundToInt (68.0f * screenScaleY * sy) };
+             juce::roundToInt (505.0f * kScreenScaleX * sx),
+             juce::roundToInt (68.0f * kScreenScaleY * sy) };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
@@ -714,21 +723,28 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                          rackImage.getWidth(), rackImage.getHeight());
     }
 
-    // Keep every overlay aligned with the rendered chassis while resizing.
-    g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
+    const auto sx = w / 1536.0f;
+    const auto sy = h / 864.0f;
+
+    // Physical encoder graphics use the rack canvas directly. Save/restore this
+    // transform before mapping the display so the glass calibration cannot move knobs.
+    {
+        juce::Graphics::ScopedSaveState knobOverlayState (g);
+        g.addTransform (juce::AffineTransform::scale (sx, sy));
 
     // Encoder overlays aligned to centres measured on the 1920x1080 front render,
     // normalized to the 1536x864 JUCE design canvas.
     g.setColour (cyan.withAlpha (0.88f));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("IN", 269, 285, 100, 14, juce::Justification::centred);
-    g.drawText ("OUT", 269, 435, 100, 14, juce::Justification::centred);
-    g.drawText ("BIT DEPTH", 1165, 285, 100, 14, juce::Justification::centred);
-    g.drawText ("MONO", 1165, 435, 100, 14, juce::Justification::centred);
+    g.drawText ("IN", 270, 285, 100, 14, juce::Justification::centred);
+    g.drawText ("OUT", 270, 435, 100, 14, juce::Justification::centred);
+    g.drawText ("BIT DEPTH", 1168, 285, 100, 14, juce::Justification::centred);
+    g.drawText ("MONO", 1168, 435, 100, 14, juce::Justification::centred);
 
     // Animated edge-light arcs and live pointers sit over the four physical encoder centres.
     const std::array<juce::Point<float>, 4> knobCentres {{
-        { 319.0f, 369.0f }, { 319.0f, 519.0f }, { 1215.0f, 369.0f }, { 1215.0f, 519.0f }
+        { kKnobLeftX, kKnobTopY }, { kKnobLeftX, kKnobBottomY },
+        { kKnobRightX, kKnobTopY }, { kKnobRightX, kKnobBottomY }
     }};
     const auto knobValues = std::array<float, 4> {{
         static_cast<float> (startSlider.getValue()),
@@ -754,14 +770,16 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                     centre.y + std::sin (angle) * 27.0f, 2.4f);
     }
 
-    // Map the previous screen layout (392,250)-(928,486) onto the actual
-    // recessed display opening measured from the 3D render (448,281)-(1090,574).
-    constexpr float screenScaleX = 1.1970f;
-    constexpr float screenScaleY = 1.2415f;
-    constexpr float screenOffsetX = -21.224f;
-    constexpr float screenOffsetY = -29.375f;
-    g.addTransform (juce::AffineTransform (screenScaleX, 0.0f, screenOffsetX,
-                                           0.0f, screenScaleY, screenOffsetY));
+    } // Restore the unmodified canvas transform after the physical encoders.
+
+    // Map the original UI design grid onto the measured recessed glass opening.
+    // Compose screen calibration and editor scaling into one matrix. This is
+    // deliberately identical to the mapping used by resized() and getWaveformBounds().
+    {
+        juce::Graphics::ScopedSaveState displayOverlayState (g);
+        g.addTransform (juce::AffineTransform (
+            kScreenScaleX * sx, 0.0f, kScreenOffsetX * sx,
+            0.0f, kScreenScaleY * sy, kScreenOffsetY * sy));
 
     // Functional display is composited into the physical glass screen.
     const juce::Rectangle<float> screen (392.0f, 250.0f, 536.0f, 236.0f);
@@ -887,23 +905,20 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colours::white.withAlpha (0.17f));
         g.drawLine (403.0f, 252.0f, 916.0f, 252.0f, 0.8f);
     }
+    } // Restore the component's native coordinate system.
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
 {
     const auto sx = static_cast<float> (getWidth()) / 1536.0f;
     const auto sy = static_cast<float> (getHeight()) / 864.0f;
-    constexpr float screenScaleX = 1.1970f;
-    constexpr float screenScaleY = 1.2415f;
-    constexpr float screenOffsetX = -21.224f;
-    constexpr float screenOffsetY = -29.375f;
     const auto place = [sx, sy] (juce::Component& component, int x, int y, int width, int height)
     {
-        const auto mappedX = screenOffsetX + static_cast<float> (x) * screenScaleX;
-        const auto mappedY = screenOffsetY + static_cast<float> (y) * screenScaleY;
+        const auto mappedX = kScreenOffsetX + static_cast<float> (x) * kScreenScaleX;
+        const auto mappedY = kScreenOffsetY + static_cast<float> (y) * kScreenScaleY;
         component.setBounds (juce::roundToInt (mappedX * sx), juce::roundToInt (mappedY * sy),
-                             juce::roundToInt (width * screenScaleX * sx),
-                             juce::roundToInt (height * screenScaleY * sy));
+                             juce::roundToInt (width * kScreenScaleX * sx),
+                             juce::roundToInt (height * kScreenScaleY * sy));
     };
 
     // Main controls sit inside the approved 3D render's recessed glass display.
@@ -990,29 +1005,29 @@ void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event
     {
         const auto dx = logicalX - x;
         const auto dy = logicalY - y;
-        return dx * dx + dy * dy <= 54.0f * 54.0f;
+        return dx * dx + dy * dy <= kKnobHitRadius * kKnobHitRadius;
     };
 
-    if (nearKnob (319.0f, 369.0f))
+    if (nearKnob (kKnobLeftX, kKnobTopY))
     {
         draggingStartKnob = true;
         lastKnobMouseY = event.y;
         return;
     }
-    if (nearKnob (319.0f, 519.0f))
+    if (nearKnob (kKnobLeftX, kKnobBottomY))
     {
         draggingEndKnob = true;
         lastKnobMouseY = event.y;
         return;
     }
-    if (nearKnob (1215.0f, 369.0f))
+    if (nearKnob (kKnobRightX, kKnobTopY))
     {
         const auto next = bitDepthBox.getSelectedId() == 16 ? 24
                         : (bitDepthBox.getSelectedId() == 24 ? 32 : 16);
         bitDepthBox.setSelectedId (next);
         return;
     }
-    if (nearKnob (1215.0f, 519.0f))
+    if (nearKnob (kKnobRightX, kKnobBottomY))
     {
         monoButton.setToggleState (! monoButton.getToggleState(), juce::sendNotification);
         return;
