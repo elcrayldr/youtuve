@@ -430,6 +430,8 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     rackImage = juce::ImageCache::getFromMemory (BinaryData::CRAY_LDR_SAMPLE_GRABBER_FRONT_png, BinaryData::CRAY_LDR_SAMPLE_GRABBER_FRONT_pngSize);
+    // The hardware silhouette, not the rectangular editor, defines the visible boundary.
+    setOpaque (false);
     editorLookAndFeel = std::make_unique<CyberpunkLookAndFeel>();
     auto& cyberpunkLookAndFeel = *editorLookAndFeel;
     setSize (1152, 648);
@@ -676,12 +678,35 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     const auto white = juce::Colour::fromRGB (235, 243, 250);
     const auto muted = juce::Colour::fromRGB (151, 169, 186);
 
-    // Pre-rendered 3D rack chassis from the approved Blender scene.
-    if (rackImage.isValid())
-        g.drawImageWithin (rackImage, 0, 0, getWidth(), getHeight(),
-                           juce::RectanglePlacement::stretchToFit);
-    else
-        g.fillAll (juce::Colour::fromRGB (5, 8, 13));
+    // Draw the approved 3D render only inside the chamfered hardware silhouette.
+    // This removes the rectangular black surround without changing the rack artwork.
+    {
+        juce::Graphics::ScopedSaveState chassisState (g);
+        const auto sx = w / 1536.0f;
+        const auto sy = h / 864.0f;
+        g.addTransform (juce::AffineTransform::scale (sx, sy));
+
+        juce::Path chassis;
+        chassis.startNewSubPath (42.0f, 12.0f);
+        chassis.lineTo (1490.0f, 12.0f);
+        chassis.lineTo (1524.0f, 47.0f);
+        chassis.lineTo (1524.0f, 817.0f);
+        chassis.lineTo (1488.0f, 852.0f);
+        chassis.lineTo (45.0f, 852.0f);
+        chassis.lineTo (12.0f, 818.0f);
+        chassis.lineTo (12.0f, 46.0f);
+        chassis.closeSubPath();
+        g.reduceClipRegion (chassis);
+
+        if (rackImage.isValid())
+            g.drawImage (rackImage, 0, 0, 1536, 864, 0, 0,
+                         rackImage.getWidth(), rackImage.getHeight());
+        else
+        {
+            g.setColour (juce::Colour (0xff07101e));
+            g.fillPath (chassis);
+        }
+    }
 
     // Keep every overlay aligned with the rendered chassis while resizing.
     g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
@@ -823,6 +848,29 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                 410, 415, 510, 12, juce::Justification::left);
     g.setColour (cyan.withAlpha (0.55f));
     g.drawLine (410.0f, 438.0f, 920.0f, 438.0f, 0.7f);
+
+    // Final optical layer: restrained glass reflection, clipped to the display.
+    // It sits above the waveform UI like a real protective screen cover.
+    {
+        juce::Graphics::ScopedSaveState glassState (g);
+        juce::Path glassClip;
+        glassClip.addRoundedRectangle (392.0f, 250.0f, 536.0f, 236.0f, 9.0f);
+        g.reduceClipRegion (glassClip);
+        g.setGradientFill (juce::ColourGradient (
+            juce::Colours::white.withAlpha (0.075f), 418.0f, 251.0f,
+            juce::Colours::white.withAlpha (0.0f), 740.0f, 392.0f, false));
+        g.fillRect (392, 250, 536, 236);
+        juce::Path sheen;
+        sheen.startNewSubPath (407.0f, 252.0f);
+        sheen.lineTo (475.0f, 252.0f);
+        sheen.lineTo (675.0f, 486.0f);
+        sheen.lineTo (632.0f, 486.0f);
+        sheen.closeSubPath();
+        g.setColour (juce::Colours::white.withAlpha (0.028f));
+        g.fillPath (sheen);
+        g.setColour (juce::Colours::white.withAlpha (0.17f));
+        g.drawLine (403.0f, 252.0f, 916.0f, 252.0f, 0.8f);
+    }
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
