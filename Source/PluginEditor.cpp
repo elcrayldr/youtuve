@@ -249,36 +249,46 @@ public:
         }
         if (label.containsIgnoreCase ("DRAG"))
         {
+            const auto iconCentreX = button.getWidth() * 0.18f;
+            const auto iconScale = juce::jmin (1.0f, button.getHeight() / 28.0f);
             juce::Path arrow;
-            arrow.startNewSubPath (62.0f, cy - 27.0f);
-            arrow.lineTo (62.0f, cy + 13.0f);
-            arrow.startNewSubPath (43.0f, cy - 4.0f);
-            arrow.lineTo (62.0f, cy + 15.0f);
-            arrow.lineTo (81.0f, cy - 4.0f);
+            arrow.startNewSubPath (iconCentreX, cy - 11.0f * iconScale);
+            arrow.lineTo (iconCentreX, cy + 7.0f * iconScale);
+            arrow.startNewSubPath (iconCentreX - 8.0f * iconScale, cy - 1.0f * iconScale);
+            arrow.lineTo (iconCentreX, cy + 8.0f * iconScale);
+            arrow.lineTo (iconCentreX + 8.0f * iconScale, cy - 1.0f * iconScale);
             g.setColour (violet);
-            g.strokePath (arrow, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved,
+            g.strokePath (arrow, juce::PathStrokeType (juce::jmax (1.8f, 3.2f * iconScale),
+                                                       juce::PathStrokeType::curved,
                                                        juce::PathStrokeType::rounded));
-            g.setFont (juce::FontOptions (19.0f, juce::Font::bold).withName ("Arial"));
-            g.drawFittedText (label, button.getLocalBounds().withTrimmedLeft (112).reduced (5, 2),
-                              juce::Justification::centred, 1);
+            const auto textArea = button.getLocalBounds()
+                .withTrimmedLeft (juce::roundToInt (button.getWidth() * 0.34f)).reduced (3, 1);
+            g.setFont (juce::FontOptions (juce::jlimit (10.0f, 16.0f, button.getHeight() * 0.62f),
+                                          juce::Font::bold).withName ("Arial"));
+            g.drawFittedText (label, textArea, juce::Justification::centred, 1);
             return;
         }
         if (label.containsIgnoreCase ("EXPORT WAV"))
         {
+            const auto iconCentreX = button.getWidth() * 0.15f;
+            const auto iconScale = juce::jmin (1.0f, button.getHeight() / 28.0f);
             juce::Path folder;
-            folder.startNewSubPath (28.0f, cy - 10.0f);
-            folder.lineTo (44.0f, cy - 10.0f);
-            folder.lineTo (51.0f, cy - 3.0f);
-            folder.lineTo (70.0f, cy - 3.0f);
-            folder.lineTo (70.0f, cy + 15.0f);
-            folder.lineTo (28.0f, cy + 15.0f);
+            folder.startNewSubPath (iconCentreX - 10.0f * iconScale, cy - 4.0f * iconScale);
+            folder.lineTo (iconCentreX - 2.0f * iconScale, cy - 4.0f * iconScale);
+            folder.lineTo (iconCentreX + 2.0f * iconScale, cy - 1.0f * iconScale);
+            folder.lineTo (iconCentreX + 10.0f * iconScale, cy - 1.0f * iconScale);
+            folder.lineTo (iconCentreX + 10.0f * iconScale, cy + 8.0f * iconScale);
+            folder.lineTo (iconCentreX - 10.0f * iconScale, cy + 8.0f * iconScale);
             folder.closeSubPath();
             g.setColour (cyan);
-            g.strokePath (folder, juce::PathStrokeType (3.2f, juce::PathStrokeType::curved,
+            g.strokePath (folder, juce::PathStrokeType (juce::jmax (1.5f, 2.8f * iconScale),
+                                                        juce::PathStrokeType::curved,
                                                         juce::PathStrokeType::rounded));
-            g.setFont (juce::FontOptions (18.0f, juce::Font::bold).withName ("Arial"));
-            g.drawFittedText (label, button.getLocalBounds().withTrimmedLeft (88).reduced (4, 2),
-                              juce::Justification::centred, 1);
+            const auto textArea = button.getLocalBounds()
+                .withTrimmedLeft (juce::roundToInt (button.getWidth() * 0.29f)).reduced (3, 1);
+            g.setFont (juce::FontOptions (juce::jlimit (10.0f, 15.0f, button.getHeight() * 0.60f),
+                                          juce::Font::bold).withName ("Arial"));
+            g.drawFittedText (label, textArea, juce::Justification::centred, 1);
             return;
         }
         if (label.containsIgnoreCase ("OPEN"))
@@ -318,21 +328,26 @@ public:
         }
         if (label.containsIgnoreCase ("SET IN") || label.containsIgnoreCase ("SET OUT"))
         {
+            const auto iconCentreX = button.getWidth() * 0.18f;
+            const auto iconScale = juce::jmin (1.0f, button.getHeight() / 30.0f);
             juce::Path flag;
-            flag.startNewSubPath (22.0f, cy - 14.0f);
-            flag.lineTo (22.0f, cy + 15.0f);
-            flag.startNewSubPath (22.0f, cy - 13.0f);
-            flag.lineTo (39.0f, cy - 7.0f);
-            flag.lineTo (22.0f, cy - 1.0f);
+            flag.startNewSubPath (iconCentreX - 5.0f * iconScale, cy - 9.0f * iconScale);
+            flag.lineTo (iconCentreX - 5.0f * iconScale, cy + 9.0f * iconScale);
+            flag.startNewSubPath (iconCentreX - 5.0f * iconScale, cy - 8.0f * iconScale);
+            flag.lineTo (iconCentreX + 6.0f * iconScale, cy - 4.0f * iconScale);
+            flag.lineTo (iconCentreX - 5.0f * iconScale, cy);
             g.setColour (label.containsIgnoreCase ("OUT") ? violet : cyan);
-            g.strokePath (flag, juce::PathStrokeType (2.6f));
-            g.setFont (juce::FontOptions (15.0f, juce::Font::bold).withName ("Arial"));
-            g.drawFittedText (label, button.getLocalBounds().withTrimmedLeft (42).reduced (3, 2),
-                              juce::Justification::centred, 1);
+            g.strokePath (flag, juce::PathStrokeType (juce::jmax (1.4f, 2.2f * iconScale)));
+            const auto textArea = button.getLocalBounds()
+                .withTrimmedLeft (juce::roundToInt (button.getWidth() * 0.32f)).reduced (2, 1);
+            g.setFont (juce::FontOptions (juce::jlimit (10.0f, 14.0f, button.getHeight() * 0.60f),
+                                          juce::Font::bold).withName ("Arial"));
+            g.drawFittedText (label, textArea, juce::Justification::centred, 1);
             return;
         }
-        g.setFont (juce::FontOptions (13.0f, juce::Font::bold).withName ("Arial"));
-        g.drawFittedText (label, button.getLocalBounds().reduced (5, 2),
+        g.setFont (juce::FontOptions (juce::jlimit (10.0f, 14.0f, button.getHeight() * 0.60f),
+                                      juce::Font::bold).withName ("Arial"));
+        g.drawFittedText (label, button.getLocalBounds().reduced (3, 1),
                           juce::Justification::centred, 1);
     }
 
@@ -360,7 +375,10 @@ public:
                            bool highlighted, bool down) override
     {
         juce::ignoreUnused (highlighted, down);
-        const auto box = juce::Rectangle<float> (1.0f, 6.0f, 17.0f, 17.0f);
+        const auto boxSize = juce::jmin (17.0f, juce::jmax (10.0f, button.getHeight() * 0.68f));
+        const auto box = juce::Rectangle<float> (1.0f,
+            (static_cast<float> (button.getHeight()) - boxSize) * 0.5f, boxSize, boxSize);
+        const auto scale = boxSize / 17.0f;
         g.setColour (juce::Colour::fromRGB (20, 39, 28));
         g.fillRoundedRectangle (box, 2.0f);
         g.setColour (juce::Colour::fromRGB (236, 232, 209).withAlpha (0.85f));
@@ -368,15 +386,19 @@ public:
         if (button.getToggleState())
         {
             juce::Path tick;
-            tick.startNewSubPath (4.0f, 14.0f);
-            tick.lineTo (8.0f, 18.0f);
-            tick.lineTo (15.0f, 10.0f);
-            g.strokePath (tick, juce::PathStrokeType (2.0f));
+            tick.startNewSubPath (box.getX() + 3.0f * scale, box.getY() + 8.0f * scale);
+            tick.lineTo (box.getX() + 7.0f * scale, box.getY() + 12.0f * scale);
+            tick.lineTo (box.getX() + 14.0f * scale, box.getY() + 4.0f * scale);
+            g.strokePath (tick, juce::PathStrokeType (juce::jmax (1.2f, 2.0f * scale)));
         }
         g.setColour (button.findColour (juce::ToggleButton::textColourId));
-        g.setFont (juce::FontOptions (12.0f).withName ("Arial"));
-        g.drawFittedText (button.getButtonText(), 25, 2, button.getWidth() - 27,
-                          button.getHeight() - 4, juce::Justification::centredLeft, 1);
+        g.setFont (juce::FontOptions (juce::jlimit (9.5f, 12.0f, button.getHeight() * 0.56f))
+                       .withName ("Arial"));
+        g.drawFittedText (button.getButtonText(),
+                          juce::Rectangle<int> (juce::roundToInt (box.getRight() + 5.0f), 1,
+                              juce::jmax (1, button.getWidth() - juce::roundToInt (box.getRight() + 7.0f)),
+                              juce::jmax (1, button.getHeight() - 2)),
+                          juce::Justification::centredLeft, 1);
     }
 };
 
@@ -819,8 +841,9 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (muted);
     g.setFont (juce::FontOptions (8.0f).withName ("Segoe UI"));
-    g.drawText ("IN / OUT REGION  •  DRAG THE WAVEFORM HANDLES  •  SNAP ZERO = ZERO-CROSSING ALIGNMENT",
-                410, 415, 510, 12, juce::Justification::left);
+    g.drawFittedText ("IN / OUT REGION  •  DRAG THE WAVEFORM HANDLES  •  SNAP ZERO = ZERO-CROSSING ALIGNMENT",
+                      juce::Rectangle<int> (410, 415, 500, 14),
+                      juce::Justification::centredLeft, 1);
     g.setColour (cyan.withAlpha (0.55f));
     g.drawLine (410.0f, 438.0f, 920.0f, 438.0f, 0.7f);
 }
@@ -843,21 +866,30 @@ void SampleGrabberAudioProcessorEditor::resized()
     exportButton.setButtonText ("DRAG TO DAW");
     saveWavButton.setButtonText ("EXPORT WAV");
 
-    place (urlInput, 410, 281, 410, 27);
-    place (fetchUrlButton, 826, 281, 94, 27);
-    place (loadButton, 410, 311, 112, 23);
-    place (fileLabel, 530, 311, 250, 23);
-    place (saveWavButton, 786, 311, 134, 23);
+    place (urlInput, 410, 279, 410, 30);
+    place (fetchUrlButton, 826, 279, 94, 30);
+    place (loadButton, 410, 311, 112, 26);
+    place (fileLabel, 530, 311, 250, 26);
+    place (saveWavButton, 786, 311, 134, 26);
 
-    place (selectionInfo, 410, 422, 510, 15);
-    place (snapButton, 410, 443, 105, 20);
-    place (previewButton, 410, 462, 112, 22);
-    place (stopButton, 528, 462, 72, 22);
-    place (exportButton, 606, 462, 154, 22);
+    place (selectionInfo, 410, 414, 510, 18);
+    place (snapButton, 410, 436, 105, 20);
+    place (previewButton, 410, 459, 112, 24);
+    place (stopButton, 528, 459, 72, 24);
+    place (exportButton, 606, 459, 154, 24);
 
     urlInput.setVisible (true);
     snapButton.setVisible (true);
     saveWavButton.setVisible (true);
+
+    // Component bounds scale with the rack, but JUCE text glyphs do not.
+    // Scale text metrics independently so descenders and capitals stay inside the glass.
+    urlInput.setFont (juce::FontOptions (juce::jlimit (10.0f, 14.0f, 14.0f * sy))
+                          .withName ("Arial"));
+    fileLabel.setFont (juce::FontOptions (juce::jlimit (10.0f, 13.0f, 13.0f * sy))
+                           .withName ("Arial"));
+    selectionInfo.setFont (juce::FontOptions (juce::jlimit (9.0f, 11.0f, 11.0f * sy))
+                               .withName ("Arial"));
 
     startLabel.setVisible (false);
     endLabel.setVisible (false);
