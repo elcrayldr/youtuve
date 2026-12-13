@@ -459,7 +459,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
             const auto c = keyed.getPixelAt (x, y);
             const auto hi = juce::jmax (c.getRed(), c.getGreen(), c.getBlue());
             const auto lo = juce::jmin (c.getRed(), c.getGreen(), c.getBlue());
-            return hi <= 34 && hi - lo <= 14;
+            // Include dark anti-aliased pixels at the perimeter, without keying isolated
+            // black details inside the chassis.
+            return hi <= 48 && hi - lo <= 18;
         };
         const auto enqueue = [&] (int x, int y)
         {
@@ -489,7 +491,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
             const auto point = pending[cursor];
             const auto c = keyed.getPixelAt (point.x, point.y);
             const auto brightness = juce::jmax (c.getRed(), c.getGreen(), c.getBlue());
-            const auto alpha = static_cast<juce::uint8> (juce::jlimit (0, 255, brightness * 8));
+            const auto alpha = static_cast<juce::uint8> (juce::jlimit (0, 255, brightness * 5));
             keyed.setPixelAt (point.x, point.y, c.withAlpha (alpha));
             enqueue (point.x - 1, point.y);
             enqueue (point.x + 1, point.y);
@@ -774,17 +776,18 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
     g.drawText ("IN", 270, 285, 100, 14, juce::Justification::centred);
     g.drawText ("OUT", 270, 435, 100, 14, juce::Justification::centred);
-    g.drawText ("BIT DEPTH", 1168, 278, 100, 13, juce::Justification::centred);
+    g.setFont (juce::FontOptions (11.5f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("BIT DEPTH", 1158, 276, 120, 17, juce::Justification::centred);
     g.setColour (white);
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText (juce::String (bitDepthBox.getSelectedId()) + " BIT", 1168, 294, 100, 15,
+    g.setFont (juce::FontOptions (15.0f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText (juce::String (bitDepthBox.getSelectedId()) + " BIT", 1158, 294, 120, 19,
                 juce::Justification::centred);
-    g.setColour (cyan.withAlpha (0.88f));
-    g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("CHANNEL", 1168, 426, 100, 13, juce::Justification::centred);
+    g.setColour (cyan.withAlpha (0.98f));
+    g.setFont (juce::FontOptions (11.5f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("CHANNEL", 1158, 424, 120, 17, juce::Justification::centred);
     g.setColour (white);
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText (monoButton.getToggleState() ? "MONO" : "STEREO", 1168, 442, 100, 15,
+    g.setFont (juce::FontOptions (15.0f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText (monoButton.getToggleState() ? "MONO" : "STEREO", 1158, 442, 120, 19,
                 juce::Justification::centred);
 
     // Animated edge-light arcs and live pointers sit over the four physical encoder centres.
