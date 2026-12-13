@@ -491,7 +491,9 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
             const auto point = pending[cursor];
             const auto c = keyed.getPixelAt (point.x, point.y);
             const auto brightness = juce::jmax (c.getRed(), c.getGreen(), c.getBlue());
-            const auto alpha = static_cast<juce::uint8> (juce::jlimit (0, 255, brightness * 5));
+            // Fully clear the black core; retain only a narrow, soft transition at the edge.
+            const auto alpha = static_cast<juce::uint8> (
+                juce::jlimit (0, 255, (brightness - 40) * 17));
             keyed.setPixelAt (point.x, point.y, c.withAlpha (alpha));
             enqueue (point.x - 1, point.y);
             enqueue (point.x + 1, point.y);
