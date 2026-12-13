@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include <BinaryData.h>
 #include <cmath>
+#include <vector>
 #if JUCE_WINDOWS
  #include <Windows.h>
  #include <wincodec.h>
@@ -8,6 +9,22 @@
 
 namespace
 {
+// Calibrated against the approved 1920x1080 Blender front render.
+// One transform is shared by the glass UI, child components and waveform hit area.
+// Map the 536x236 logical display canvas exactly onto the approved 3D
+// glass opening measured on the 1536x864 master render: x=420..1116, y=253..568.
+constexpr float kScreenScaleX = 696.0f / 536.0f;
+constexpr float kScreenScaleY = 315.0f / 236.0f;
+constexpr float kScreenOffsetX = 420.0f - 392.0f * kScreenScaleX;
+constexpr float kScreenOffsetY = 253.0f - 250.0f * kScreenScaleY;
+
+// Encoder centres measured on the same approved 3D master render.
+constexpr float kKnobTopY = 347.0f;
+constexpr float kKnobBottomY = 511.0f;
+constexpr float kKnobLeftX = 278.0f;
+constexpr float kKnobRightX = 1258.0f;
+constexpr float kKnobHitRadius = 64.0f;
+
 #if JUCE_WINDOWS
 juce::Image loadJpegWithWindowsImagingComponent (const void* bytes, size_t byteCount)
 {
@@ -430,6 +447,66 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     rackImage = juce::ImageCache::getFromMemory (BinaryData::CRAY_LDR_SAMPLE_GRABBER_FRONT_png, BinaryData::CRAY_LDR_SAMPLE_GRABBER_FRONT_pngSize);
+    // Remove only the near-black pixels connected to the image perimeter.
+    // This keys the external backdrop while preserving dark details inside the chassis.
+    if (rackImage.isValid())
+    {
+        auto keyed = rackImage.convertedToFormat (juce::Image::ARGB);
+        juce::Image::BitmapData pixels (keyed, juce::Image::BitmapData::readWrite);
+        const auto imageWidth = pixels.width;
+        const auto imageHeight = pixels.height;
+        std::vector<juce::Point<int>> pending;
+        std::vector<uint8_t> visited (static_cast<size_t> (imageWidth * imageHeight), 0);
+        const auto isBackdrop = [&keyed] (int x, int y)
+        {
+            const auto c = keyed.getPixelAt (x, y);
+            const auto hi = juce::jmax (c.getRed(), c.getGreen(), c.getBlue());
+            const auto lo = juce::jmin (c.getRed(), c.getGreen(), c.getBlue());
+            // Include dark anti-aliased pixels at the perimeter, without keying isolated
+            // black details inside the chassis.
+            return hi <= 48 && hi - lo <= 18;
+        };
+        const auto enqueue = [&] (int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= imageWidth || y >= imageHeight)
+                return;
+            const auto index = static_cast<size_t> (y * imageWidth + x);
+            if (visited[index] == 0 && isBackdrop (x, y))
+            {
+                visited[index] = 1;
+                pending.emplace_back (x, y);
+            }
+        };
+
+        for (int x = 0; x < imageWidth; ++x)
+        {
+            enqueue (x, 0);
+            enqueue (x, imageHeight - 1);
+        }
+        for (int y = 0; y < imageHeight; ++y)
+        {
+            enqueue (0, y);
+            enqueue (imageWidth - 1, y);
+        }
+
+        for (size_t cursor = 0; cursor < pending.size(); ++cursor)
+        {
+            const auto point = pending[cursor];
+            const auto c = keyed.getPixelAt (point.x, point.y);
+            const auto brightness = juce::jmax (c.getRed(), c.getGreen(), c.getBlue());
+            // Fully clear the black core; retain only a narrow, soft transition at the edge.
+            const auto alpha = static_cast<juce::uint8> (
+                juce::jlimit (0, 255, (brightness - 40) * 17));
+            keyed.setPixelAt (point.x, point.y, c.withAlpha (alpha));
+            enqueue (point.x - 1, point.y);
+            enqueue (point.x + 1, point.y);
+            enqueue (point.x, point.y - 1);
+            enqueue (point.x, point.y + 1);
+        }
+        rackImage = keyed;
+    }
+    setOpaque (false);
+    setColour (juce::ResizableWindow::backgroundColourId, juce::Colours::transparentBlack);
     editorLookAndFeel = std::make_unique<CyberpunkLookAndFeel>();
     auto& cyberpunkLookAndFeel = *editorLookAndFeel;
     setSize (1152, 648);
@@ -663,8 +740,11 @@ juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() cons
 {
     const auto sx = static_cast<float> (getWidth()) / 1536.0f;
     const auto sy = static_cast<float> (getHeight()) / 864.0f;
-    return { juce::roundToInt (410.0f * sx), juce::roundToInt (343.0f * sy),
-             juce::roundToInt (505.0f * sx), juce::roundToInt (68.0f * sy) };
+    const auto x = kScreenOffsetX + 410.0f * kScreenScaleX;
+    const auto y = kScreenOffsetY + 343.0f * kScreenScaleY;
+    return { juce::roundToInt (x * sx), juce::roundToInt (y * sy),
+             juce::roundToInt (505.0f * kScreenScaleX * sx),
+             juce::roundToInt (68.0f * kScreenScaleY * sy) };
 }
 
 void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
@@ -676,27 +756,49 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     const auto white = juce::Colour::fromRGB (235, 243, 250);
     const auto muted = juce::Colour::fromRGB (151, 169, 186);
 
-    // Pre-rendered 3D rack chassis from the approved Blender scene.
-    if (rackImage.isValid())
-        g.drawImageWithin (rackImage, 0, 0, getWidth(), getHeight(),
-                           juce::RectanglePlacement::stretchToFit);
-    else
-        g.fillAll (juce::Colour::fromRGB (5, 8, 13));
+    // Render the complete 3D front plate at the editor's fixed 16:9 canvas.
+    // The black surround has already been keyed to transparency in the constructor.
+    {
+        juce::Graphics::ScopedSaveState chassisState (g);
+        g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
+        if (rackImage.isValid())
+            g.drawImage (rackImage, 0, 0, 1536, 864, 0, 0,
+                         rackImage.getWidth(), rackImage.getHeight());
+    }
 
-    // Keep every overlay aligned with the rendered chassis while resizing.
-    g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
+    const auto sx = w / 1536.0f;
+    const auto sy = h / 864.0f;
 
-    // Printed function legends for the four physical rack controls.
+    // Physical encoder graphics use the rack canvas directly. Save/restore this
+    // transform before mapping the display so the glass calibration cannot move knobs.
+    {
+        juce::Graphics::ScopedSaveState knobOverlayState (g);
+        g.addTransform (juce::AffineTransform::scale (sx, sy));
+
+    // Encoder overlays aligned to centres measured on the 1920x1080 front render,
+    // normalized to the 1536x864 JUCE design canvas.
     g.setColour (cyan.withAlpha (0.88f));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("IN", 230, 263, 88, 14, juce::Justification::centred);
-    g.drawText ("OUT", 230, 390, 88, 14, juce::Justification::centred);
-    g.drawText ("BIT DEPTH", 990, 263, 108, 14, juce::Justification::centred);
-    g.drawText ("MONO", 1000, 390, 88, 14, juce::Justification::centred);
+    g.drawText ("IN", 270, 285, 100, 14, juce::Justification::centred);
+    g.drawText ("OUT", 270, 435, 100, 14, juce::Justification::centred);
+    g.setFont (juce::FontOptions (11.5f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("BIT DEPTH", 1158, 276, 120, 17, juce::Justification::centred);
+    g.setColour (white);
+    g.setFont (juce::FontOptions (15.0f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText (juce::String (bitDepthBox.getSelectedId()) + " BIT", 1158, 294, 120, 19,
+                juce::Justification::centred);
+    g.setColour (cyan.withAlpha (0.98f));
+    g.setFont (juce::FontOptions (11.5f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText ("CHANNEL", 1158, 424, 120, 17, juce::Justification::centred);
+    g.setColour (white);
+    g.setFont (juce::FontOptions (15.0f, juce::Font::bold).withName ("Segoe UI"));
+    g.drawText (monoButton.getToggleState() ? "MONO" : "STEREO", 1158, 442, 120, 19,
+                juce::Justification::centred);
 
-    // Animated edge-light arcs and live pointer overlays on the four rendered metal encoders.
+    // Animated edge-light arcs and live pointers sit over the four physical encoder centres.
     const std::array<juce::Point<float>, 4> knobCentres {{
-        { 274.0f, 318.0f }, { 274.0f, 446.0f }, { 1044.0f, 318.0f }, { 1044.0f, 446.0f }
+        { kKnobLeftX, kKnobTopY }, { kKnobLeftX, kKnobBottomY },
+        { kKnobRightX, kKnobTopY }, { kKnobRightX, kKnobBottomY }
     }};
     const auto knobValues = std::array<float, 4> {{
         static_cast<float> (startSlider.getValue()),
@@ -711,7 +813,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
         const auto glow = 0.22f + 0.16f * (0.5f + 0.5f * std::sin (phase));
         g.setColour ((i == 1 || i == 3 ? violet : cyan).withAlpha (glow));
         juce::Path arc;
-        arc.addCentredArc (centre.x, centre.y, 61.0f, 61.0f, 0.0f,
+        arc.addCentredArc (centre.x, centre.y, 69.0f, 69.0f, 0.0f,
                            phase, phase + 1.05f, true);
         g.strokePath (arc, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved,
                                                  juce::PathStrokeType::rounded));
@@ -721,6 +823,17 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
                     centre.x + std::cos (angle) * 27.0f,
                     centre.y + std::sin (angle) * 27.0f, 2.4f);
     }
+
+    } // Restore the unmodified canvas transform after the physical encoders.
+
+    // Map the original UI design grid onto the measured recessed glass opening.
+    // Compose screen calibration and editor scaling into one matrix. This is
+    // deliberately identical to the mapping used by resized() and getWaveformBounds().
+    {
+        juce::Graphics::ScopedSaveState displayOverlayState (g);
+        g.addTransform (juce::AffineTransform (
+            kScreenScaleX * sx, 0.0f, kScreenOffsetX * sx,
+            0.0f, kScreenScaleY * sy, kScreenOffsetY * sy));
 
     // Functional display is composited into the physical glass screen.
     const juce::Rectangle<float> screen (392.0f, 250.0f, 536.0f, 236.0f);
@@ -744,8 +857,7 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("CRAY LDR", 410, 256, 150, 22, juce::Justification::left);
     g.setColour (cyan);
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold).withName ("Segoe UI"));
-    g.drawText ("SAMPLE GRABBER  /  DIGITAL AUDIO SYSTEM", 565, 260, 340, 16,
-                juce::Justification::right);
+
     const auto pulse = 0.45f + 0.35f * std::sin (animationPhase);
     g.setColour (cyan.withAlpha (pulse));
     g.fillEllipse (908.0f, 263.0f, 6.0f, 6.0f);
@@ -753,9 +865,8 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (muted);
     g.setFont (juce::FontOptions (8.5f).withName ("Segoe UI"));
     g.drawText (downloadInProgress.load()
-                    ? "DOWNLOADING MEDIA  /  " + juce::String (downloadProgress.load() * 100.0f, 0) + "%"
-                    : (audioProcessor.hasSourceAudio() ? "SOURCE READY  /  AUDIO LOADED"
-                                                       : "SOURCE INPUT  /  LOCAL FILE OR SUPPORTED URL"),
+                    ? "DOWNLOADING  " + juce::String (downloadProgress.load() * 100.0f, 0) + "%"
+                    : (audioProcessor.hasSourceAudio() ? "AUDIO LOADED" : "READY"),
                 410, 329, 500, 12, juce::Justification::left);
     if (downloadInProgress.load())
     {
@@ -813,16 +924,36 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     {
         g.setColour (muted.withAlpha (0.9f));
         g.setFont (juce::FontOptions (9.5f).withName ("Segoe UI"));
-        g.drawText ("NO AUDIO LOADED  /  OPEN FILE OR IMPORT A DIRECT AUDIO URL",
-                    wave.toNearestInt(), juce::Justification::centred);
+        g.drawText ("NO AUDIO LOADED", wave.toNearestInt(), juce::Justification::centred);
     }
 
     g.setColour (muted);
     g.setFont (juce::FontOptions (8.0f).withName ("Segoe UI"));
-    g.drawText ("IN / OUT REGION  •  DRAG THE WAVEFORM HANDLES  •  SNAP ZERO = ZERO-CROSSING ALIGNMENT",
-                410, 415, 510, 12, juce::Justification::left);
-    g.setColour (cyan.withAlpha (0.55f));
-    g.drawLine (410.0f, 438.0f, 920.0f, 438.0f, 0.7f);
+
+
+    // Final optical layer: restrained glass reflection, clipped to the display.
+    // It sits above the waveform UI like a real protective screen cover.
+    {
+        juce::Graphics::ScopedSaveState glassState (g);
+        juce::Path glassClip;
+        glassClip.addRoundedRectangle (392.0f, 250.0f, 536.0f, 236.0f, 9.0f);
+        g.reduceClipRegion (glassClip);
+        g.setGradientFill (juce::ColourGradient (
+            juce::Colours::white.withAlpha (0.045f), 418.0f, 251.0f,
+            juce::Colours::white.withAlpha (0.0f), 740.0f, 392.0f, false));
+        g.fillRect (392, 250, 536, 236);
+        juce::Path sheen;
+        sheen.startNewSubPath (407.0f, 252.0f);
+        sheen.lineTo (475.0f, 252.0f);
+        sheen.lineTo (675.0f, 486.0f);
+        sheen.lineTo (632.0f, 486.0f);
+        sheen.closeSubPath();
+        g.setColour (juce::Colours::white.withAlpha (0.014f));
+        g.fillPath (sheen);
+        g.setColour (juce::Colours::white.withAlpha (0.11f));
+        g.drawLine (403.0f, 252.0f, 916.0f, 252.0f, 0.8f);
+    }
+    } // Restore the component's native coordinate system.
 }
 
 void SampleGrabberAudioProcessorEditor::resized()
@@ -831,8 +962,11 @@ void SampleGrabberAudioProcessorEditor::resized()
     const auto sy = static_cast<float> (getHeight()) / 864.0f;
     const auto place = [sx, sy] (juce::Component& component, int x, int y, int width, int height)
     {
-        component.setBounds (juce::roundToInt (x * sx), juce::roundToInt (y * sy),
-                             juce::roundToInt (width * sx), juce::roundToInt (height * sy));
+        const auto mappedX = kScreenOffsetX + static_cast<float> (x) * kScreenScaleX;
+        const auto mappedY = kScreenOffsetY + static_cast<float> (y) * kScreenScaleY;
+        component.setBounds (juce::roundToInt (mappedX * sx), juce::roundToInt (mappedY * sy),
+                             juce::roundToInt (width * kScreenScaleX * sx),
+                             juce::roundToInt (height * kScreenScaleY * sy));
     };
 
     // Main controls sit inside the approved 3D render's recessed glass display.
@@ -887,8 +1021,7 @@ void SampleGrabberAudioProcessorEditor::updateSelectionReadout()
     const auto endSeconds = audioProcessor.getSourceDurationSeconds() * endSlider.getValue();
     const auto duration = juce::jmax (0.0, endSeconds - startSeconds);
     selectionInfo.setText ("IN  " + juce::String (startSeconds, 3) + " s    OUT  "
-        + juce::String (endSeconds, 3) + " s    LENGTH  " + juce::String (duration, 3)
-        + " s    SOURCE  " + juce::String (audioProcessor.getSourceSampleRate(), 0) + " Hz",
+        + juce::String (endSeconds, 3) + " s    LENGTH  " + juce::String (duration, 3) + " s",
         juce::dontSendNotification);
 }
 
@@ -919,31 +1052,33 @@ void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event
     {
         const auto dx = logicalX - x;
         const auto dy = logicalY - y;
-        return dx * dx + dy * dy <= 54.0f * 54.0f;
+        return dx * dx + dy * dy <= kKnobHitRadius * kKnobHitRadius;
     };
 
-    if (nearKnob (274.0f, 318.0f))
+    if (nearKnob (kKnobLeftX, kKnobTopY))
     {
         draggingStartKnob = true;
         lastKnobMouseY = event.y;
         return;
     }
-    if (nearKnob (274.0f, 446.0f))
+    if (nearKnob (kKnobLeftX, kKnobBottomY))
     {
         draggingEndKnob = true;
         lastKnobMouseY = event.y;
         return;
     }
-    if (nearKnob (1044.0f, 318.0f))
+    if (nearKnob (kKnobRightX, kKnobTopY))
     {
         const auto next = bitDepthBox.getSelectedId() == 16 ? 24
                         : (bitDepthBox.getSelectedId() == 24 ? 32 : 16);
         bitDepthBox.setSelectedId (next);
+        repaint();
         return;
     }
-    if (nearKnob (1044.0f, 446.0f))
+    if (nearKnob (kKnobRightX, kKnobBottomY))
     {
         monoButton.setToggleState (! monoButton.getToggleState(), juce::sendNotification);
+        repaint();
         return;
     }
 
