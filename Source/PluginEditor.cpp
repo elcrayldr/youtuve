@@ -22,6 +22,13 @@ constexpr float kKnobLeftX = 320.0f;
 constexpr float kKnobRightX = 1218.0f;
 constexpr float kKnobHitRadius = 64.0f;
 
+// Crop the 16:9 render to the physical rack silhouette. The VST editor is
+// intentionally wide so FL Studio's opaque host background is outside the window.
+constexpr float kCanvasCropX = 100.0f;
+constexpr float kCanvasCropY = 210.0f;
+constexpr float kCanvasWidth = 1336.0f;
+constexpr float kCanvasHeight = 430.0f;
+
 #if JUCE_WINDOWS
 juce::Image loadJpegWithWindowsImagingComponent (const void* bytes, size_t byteCount)
 {
@@ -502,7 +509,7 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
     setColour (juce::ResizableWindow::backgroundColourId, juce::Colours::transparentBlack);
     editorLookAndFeel = std::make_unique<CyberpunkLookAndFeel>();
     auto& cyberpunkLookAndFeel = *editorLookAndFeel;
-    setSize (1152, 648);
+    setSize (1152, 370);
     // setResizable creates the constrainer; configure it only after creation.
     setResizable (true, true);
     if (auto* constrainer = getConstrainer())
@@ -731,10 +738,10 @@ SampleGrabberAudioProcessorEditor::SampleGrabberAudioProcessorEditor (SampleGrab
 
 juce::Rectangle<int> SampleGrabberAudioProcessorEditor::getWaveformBounds() const
 {
-    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
-    const auto sy = static_cast<float> (getHeight()) / 864.0f;
-    const auto x = kScreenOffsetX + 410.0f * kScreenScaleX;
-    const auto y = kScreenOffsetY + 343.0f * kScreenScaleY;
+    const auto sx = static_cast<float> (getWidth()) / kCanvasWidth;
+    const auto sy = static_cast<float> (getHeight()) / kCanvasHeight;
+    const auto x = kScreenOffsetX + 410.0f * kScreenScaleX - kCanvasCropX;
+    const auto y = kScreenOffsetY + 343.0f * kScreenScaleY - kCanvasCropY;
     return { juce::roundToInt (x * sx), juce::roundToInt (y * sy),
              juce::roundToInt (505.0f * kScreenScaleX * sx),
              juce::roundToInt (68.0f * kScreenScaleY * sy) };
@@ -749,24 +756,26 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     const auto white = juce::Colour::fromRGB (235, 243, 250);
     const auto muted = juce::Colour::fromRGB (151, 169, 186);
 
-    // Render the complete 3D front plate at the editor's fixed 16:9 canvas.
-    // The black surround has already been keyed to transparency in the constructor.
+    // Crop the source render to the rack itself. This avoids relying on alpha
+    // transparency support in FL Studio's VST host window.
+    const auto sx = w / kCanvasWidth;
+    const auto sy = h / kCanvasHeight;
     {
         juce::Graphics::ScopedSaveState chassisState (g);
-        g.addTransform (juce::AffineTransform::scale (w / 1536.0f, h / 864.0f));
         if (rackImage.isValid())
-            g.drawImage (rackImage, 0, 0, 1536, 864, 0, 0,
-                         rackImage.getWidth(), rackImage.getHeight());
+            g.drawImage (rackImage, 0, 0, getWidth(), getHeight(),
+                         juce::roundToInt (kCanvasCropX * 1.25f),
+                         juce::roundToInt (kCanvasCropY * 1.25f),
+                         juce::roundToInt (kCanvasWidth * 1.25f),
+                         juce::roundToInt (kCanvasHeight * 1.25f));
     }
-
-    const auto sx = w / 1536.0f;
-    const auto sy = h / 864.0f;
 
     // Physical encoder graphics use the rack canvas directly. Save/restore this
     // transform before mapping the display so the glass calibration cannot move knobs.
     {
         juce::Graphics::ScopedSaveState knobOverlayState (g);
-        g.addTransform (juce::AffineTransform::scale (sx, sy));
+        g.addTransform (juce::AffineTransform (sx, 0.0f, -kCanvasCropX * sx,
+                                                        0.0f, sy, -kCanvasCropY * sy));
 
     // Encoder overlays aligned to centres measured on the 1920x1080 front render,
     // normalized to the 1536x864 JUCE design canvas.
@@ -824,8 +833,8 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState displayOverlayState (g);
         g.addTransform (juce::AffineTransform (
-            kScreenScaleX * sx, 0.0f, kScreenOffsetX * sx,
-            0.0f, kScreenScaleY * sy, kScreenOffsetY * sy));
+            kScreenScaleX * sx, 0.0f, (kScreenOffsetX - kCanvasCropX) * sx,
+            0.0f, kScreenScaleY * sy, (kScreenOffsetY - kCanvasCropY) * sy));
 
     // Functional display is composited into the physical glass screen.
     const juce::Rectangle<float> screen (392.0f, 250.0f, 536.0f, 236.0f);
@@ -950,12 +959,12 @@ void SampleGrabberAudioProcessorEditor::paint (juce::Graphics& g)
 
 void SampleGrabberAudioProcessorEditor::resized()
 {
-    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
-    const auto sy = static_cast<float> (getHeight()) / 864.0f;
+    const auto sx = static_cast<float> (getWidth()) / kCanvasWidth;
+    const auto sy = static_cast<float> (getHeight()) / kCanvasHeight;
     const auto place = [sx, sy] (juce::Component& component, int x, int y, int width, int height)
     {
-        const auto mappedX = kScreenOffsetX + static_cast<float> (x) * kScreenScaleX;
-        const auto mappedY = kScreenOffsetY + static_cast<float> (y) * kScreenScaleY;
+        const auto mappedX = kScreenOffsetX + static_cast<float> (x) * kScreenScaleX - kCanvasCropX;
+        const auto mappedY = kScreenOffsetY + static_cast<float> (y) * kScreenScaleY - kCanvasCropY;
         component.setBounds (juce::roundToInt (mappedX * sx), juce::roundToInt (mappedY * sy),
                              juce::roundToInt (width * kScreenScaleX * sx),
                              juce::roundToInt (height * kScreenScaleY * sy));
@@ -1036,10 +1045,10 @@ void SampleGrabberAudioProcessorEditor::setSelectionFromWaveform (int x)
 
 void SampleGrabberAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 {
-    const auto sx = static_cast<float> (getWidth()) / 1536.0f;
-    const auto sy = static_cast<float> (getHeight()) / 864.0f;
-    const auto logicalX = static_cast<float> (event.x) / sx;
-    const auto logicalY = static_cast<float> (event.y) / sy;
+    const auto sx = static_cast<float> (getWidth()) / kCanvasWidth;
+    const auto sy = static_cast<float> (getHeight()) / kCanvasHeight;
+    const auto logicalX = static_cast<float> (event.x) / sx + kCanvasCropX;
+    const auto logicalY = static_cast<float> (event.y) / sy + kCanvasCropY;
     const auto nearKnob = [logicalX, logicalY] (float x, float y)
     {
         const auto dx = logicalX - x;
