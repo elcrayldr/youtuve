@@ -11,15 +11,18 @@ namespace
 {
 // Calibrated against the approved 1920x1080 Blender front render.
 // One transform is shared by the glass UI, child components and waveform hit area.
-constexpr float kScreenScaleX = 1.1970f;
-constexpr float kScreenScaleY = 1.2415f;
-constexpr float kScreenOffsetX = -21.224f;
-constexpr float kScreenOffsetY = -29.375f;
+// Map the 536x236 logical display canvas exactly onto the approved 3D
+// glass opening measured on the 1536x864 master render: x=420..1116, y=253..568.
+constexpr float kScreenScaleX = 696.0f / 536.0f;
+constexpr float kScreenScaleY = 315.0f / 236.0f;
+constexpr float kScreenOffsetX = 420.0f - 392.0f * kScreenScaleX;
+constexpr float kScreenOffsetY = 253.0f - 250.0f * kScreenScaleY;
 
-constexpr float kKnobTopY = 372.0f;
-constexpr float kKnobBottomY = 520.0f;
-constexpr float kKnobLeftX = 320.0f;
-constexpr float kKnobRightX = 1218.0f;
+// Encoder centres measured on the same approved 3D master render.
+constexpr float kKnobTopY = 347.0f;
+constexpr float kKnobBottomY = 511.0f;
+constexpr float kKnobLeftX = 278.0f;
+constexpr float kKnobRightX = 1258.0f;
 constexpr float kKnobHitRadius = 64.0f;
 
 #if JUCE_WINDOWS
