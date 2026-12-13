@@ -29,10 +29,55 @@ jobs:
       - name: Build VST3
         run: cmake --build build --config Release --target CRAY_LDR_SAMPLE_GRABBER_VST3 --parallel
 
-      - name: Upload VST3 artifact
+      - name: Bundle downloader tools inside the VST3 package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $toolsDownload = Join-Path $env:RUNNER_TEMP "sample-grabber-tools"
+          New-Item -ItemType Directory -Force -Path $toolsDownload | Out-Null
+
+          $ytDlp = Join-Path $toolsDownload "yt-dlp.exe"
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile $ytDlp
+
+          $denoZip = Join-Path $toolsDownload "deno.zip"
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile $denoZip
+          $denoExtract = Join-Path $toolsDownload "deno"
+          Expand-Archive -LiteralPath $denoZip -DestinationPath $denoExtract -Force
+          $deno = Get-ChildItem -Path $denoExtract -Filter "deno.exe" -Recurse | Select-Object -First 1
+          if (-not $deno) { throw "deno.exe was not found in the official Deno archive." }
+
+          $ffmpegZip = Join-Path $toolsDownload "ffmpeg.zip"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $ffmpegZip
+          $ffmpegExtract = Join-Path $toolsDownload "ffmpeg"
+          Expand-Archive -LiteralPath $ffmpegZip -DestinationPath $ffmpegExtract -Force
+          $ffmpeg = Get-ChildItem -Path $ffmpegExtract -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
+          if (-not $ffmpeg) { throw "ffmpeg.exe was not found in the FFmpeg essentials archive." }
+
+          $vst3Root = "build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3"
+          $bundle = Get-ChildItem -Path $vst3Root -Directory -Filter "*.vst3" -Recurse | Select-Object -First 1
+          if (-not $bundle) { throw "The JUCE VST3 bundle was not found." }
+
+          # The plugin resolves tools next to its own VST3 module. Keeping them
+          # inside Contents/x86_64-win makes the downloaded artifact self-contained.
+          $moduleDirectory = Join-Path $bundle.FullName "Contents/x86_64-win"
+          if (-not (Test-Path $moduleDirectory)) { throw "VST3 module directory not found: $moduleDirectory" }
+          Copy-Item -LiteralPath $ytDlp -Destination (Join-Path $moduleDirectory "yt-dlp.exe") -Force
+          Copy-Item -LiteralPath $deno.FullName -Destination (Join-Path $moduleDirectory "deno.exe") -Force
+          Copy-Item -LiteralPath $ffmpeg.FullName -Destination (Join-Path $moduleDirectory "ffmpeg.exe") -Force
+
+          # Fail the package job if any dependency is absent or cannot start.
+          foreach ($name in @("yt-dlp.exe", "deno.exe", "ffmpeg.exe")) {
+            $path = Join-Path $moduleDirectory $name
+            if (-not (Test-Path $path)) { throw "Packaged dependency missing: $name" }
+          }
+          & (Join-Path $moduleDirectory "yt-dlp.exe") --version
+          & (Join-Path $moduleDirectory "deno.exe") --version
+          & (Join-Path $moduleDirectory "ffmpeg.exe") -version | Select-Object -First 1
+
+      - name: Upload complete VST3 package
         uses: actions/upload-artifact@v4
         with:
-          name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-VST3
+          name: CRAY-LDR-SAMPLE-GRABBER-Windows-x64-VST3-COMPLETE
           path: build/CRAY_LDR_SAMPLE_GRABBER_artefacts/Release/VST3/
           if-no-files-found: error
           retention-days: 14
